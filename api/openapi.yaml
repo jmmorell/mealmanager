@@ -7,7 +7,15 @@ info:
 
     Every operation requires a bearer API key unless it declares otherwise.
     Every error response is an RFC 9457 problem document: branch on its stable
-    `code` field, and read `errors` to correct an invalid request.
+    `code` field, and read `errors` to correct an invalid request. Besides the
+    codes each operation documents, any request can receive:
+
+    - `not_found` (404): no operation matches the path.
+    - `method_not_allowed` (405): the path exists; the `Allow` header lists its methods.
+
+    Operations with inputs also document `invalid_request` (400).
+
+    Every response carries an `X-Request-ID` header. Quote it when reporting a failure.
 servers:
   - url: http://127.0.0.1:8080
     description: Local development
@@ -64,6 +72,21 @@ components:
       scheme: bearer
       description: The API key configured on the server.
   responses:
+    InvalidRequest:
+      description: The request is invalid. Read `errors` to correct it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_request
+            detail: The request is invalid.
+            errors:
+              - field: name
+                message: must not be empty
     Unauthorized:
       description: The API key is missing or invalid.
       headers:
@@ -126,7 +149,7 @@ components:
           description: The service name.
         version:
           type: string
-          description: The running version, or `dev` for an untagged local build.
+          description: The tag or commit it was built from, or `dev` when built without that information.
     Problem:
       type: object
       description: An RFC 9457 problem document.

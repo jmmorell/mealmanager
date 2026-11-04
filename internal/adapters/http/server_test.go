@@ -114,6 +114,7 @@ func assertProblem(t *testing.T, res *http.Response, body []byte, status int, co
 	if err := json.Unmarshal(body, &problem); err != nil {
 		t.Fatalf("body %q is not JSON: %v", body, err)
 	}
+	assertMatchesProblemSchema(t, body)
 	if problem.Code != code {
 		t.Errorf("code = %q, want %q", problem.Code, code)
 	}
@@ -125,6 +126,23 @@ func assertProblem(t *testing.T, res *http.Response, body []byte, status int, co
 	}
 	if problem.Title != http.StatusText(status) {
 		t.Errorf("title = %q, want %q", problem.Title, http.StatusText(status))
+	}
+}
+
+// assertMatchesProblemSchema covers problems outside any operation, such as an
+// unknown route, which assertMatchesSpec cannot look up.
+func assertMatchesProblemSchema(t *testing.T, body []byte) {
+	t.Helper()
+	spec, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document any
+	if err := json.Unmarshal(body, &document); err != nil {
+		t.Fatal(err)
+	}
+	if err := spec.Components.Schemas["Problem"].Value.VisitJSON(document); err != nil {
+		t.Errorf("problem breaks the OpenAPI schema: %v", err)
 	}
 }
 
@@ -237,5 +255,31 @@ func TestEveryRequestIsLoggedAsJSONUnderTheRequestIDItReturns(t *testing.T) {
 	}
 	if entry.Method != http.MethodGet || entry.Path != "/healthz" || entry.Status != http.StatusOK {
 		t.Errorf("logged %+v, want GET /healthz 200", entry)
+	}
+}
+
+func TestFailuresAreLoggedUnderTheRequestIDTheClientReceives(t *testing.T) {
+	server := newTestServer(t)
+	if err := server.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	res := server.do(http.MethodGet, "/healthz", "")
+
+	requestID := res.Header.Get("X-Request-ID")
+	decoder := json.NewDecoder(server.logs)
+	messages := map[string]string{}
+	for decoder.More() {
+		var entry struct {
+			Msg       string `json:"msg"`
+			RequestID string `json:"request_id"`
+		}
+		if err := decoder.Decode(&entry); err != nil {
+			t.Fatal(err)
+		}
+		messages[entry.Msg] = entry.RequestID
+	}
+	if got, logged := messages["health check failed"]; !logged || got != requestID {
+		t.Errorf("failure logged under request_id %q (logged: %v), want %q", got, logged, requestID)
 	}
 }

@@ -2,13 +2,13 @@
 
 REST API for managing recipes, diets and meal plans. A personal project in Go.
 
-Write everything in the repo in English, and talk to the user in Catalan.
+Write everything in the repo in English, apart from the Catalan translations in `GLOSSARY.md`, and talk to the user in Catalan.
 
 ## Commands
 
 `make check` is the definition of done: it runs what CI runs, and it must pass before you finish a task. `make help` lists the other targets.
 
-On a new clone, run `make hooks` and copy `.env.example` to `.env`.
+On a new clone, run `make hooks` and copy `.env.example` to `.env`. The Claude Code hooks need `jq`.
 
 ## Making changes
 

@@ -26,9 +26,9 @@ Dependencies point inwards, and `depguard` enforces this in `make check`:
 |---|---|
 | `domain` | Nothing |
 | `app` | `domain` |
-| `adapters/*` | `app`, `domain`, never another adapter |
+| `adapters/*` | `app`, `domain` and their own subpackages |
 
-An adapter's external tests are exempt where they need a real collaborator: the HTTP tests run on real SQLite.
+The HTTP adapter's tests are exempt because they run on real SQLite.
 
 ## Adding an operation
 
@@ -41,13 +41,15 @@ Operations require the API key by default, and the authenticator reads this from
 
 Errors are RFC 9457 problems with a stable `code`; see [ADR 0005](adr/0005-problem-details.md).
 
+The first operation with inputs must also make `writeInvalidRequest` fill the problem's `errors`, test first. No operation can reach it yet.
+
 ## Test seams
 
 Test behaviour through these seams, with no test reaching inside them:
 
 | Seam | How | Covers |
 |---|---|---|
-| API | `httpadapter.New` with real SQLite in a temp file, via `httptest`. `assertMatchesSpec` checks responses against the contract | Routing, auth, errors, whole flows |
+| API | `httpadapter.New` with real SQLite in a temp file, via `httptest`. `assertMatchesSpec` checks responses against the contract. Fake a port only to force a failure SQLite can't produce, such as a panic | Routing, auth, errors, whole flows |
 | Use cases | `app` with fakes of its ports | Application logic, once it exists |
 | Domain | Plain unit tests | Business rules, once they exist |
 | SQLite adapter | `sqlite.Open` on a temp file | Migrations, queries |

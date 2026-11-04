@@ -29,3 +29,9 @@ func writeProblem(w http.ResponseWriter, status int, code, detail string) {
 func writeInternalError(w http.ResponseWriter) {
 	writeProblem(w, http.StatusInternalServerError, "internal_error", "The service failed unexpectedly.")
 }
+
+// writeInvalidRequest answers a request the generated code could not decode. No
+// operation has inputs yet: the first one must also fill the problem's `errors`.
+func writeInvalidRequest(w http.ResponseWriter, _ *http.Request, err error) {
+	writeProblem(w, http.StatusBadRequest, "invalid_request", err.Error())
+}

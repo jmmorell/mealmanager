@@ -5,7 +5,7 @@ Manages recipes, and plans what to eat under the rules of a diet.
 ## Language
 
 **Recipe** (_recepta_):
-Instructions and ingredients for preparing a dish.
+Instructions and ingredients for preparing something to eat.
 _Avoid_: Dish, formula
 
 **Meal** (_àpat_):
@@ -25,5 +25,5 @@ A rule that a meal plan must satisfy, such as being vegan or gluten-free.
 _Avoid_: Filter, limitation
 
 **Goal** (_objectiu_):
-A target that a meal plan aims for, such as 2,000 kcal a day.
+An outcome that a meal plan aims for, such as 2,000 kcal a day.
 _Avoid_: Target, objective

@@ -13,29 +13,43 @@ linters:
     - unconvert
   settings:
     depguard:
+      # lax: only this module is denied, and the longest match between allow and
+      # deny wins, so each allow list is the complete set of permitted imports.
       rules:
         domain:
+          list-mode: lax
           files: ["**/internal/domain/**"]
           deny:
             - pkg: github.com/jmmorell/mealmanager
               desc: "domain is the core of the hexagon and imports nothing from this module; see docs/architecture.md"
         app:
+          list-mode: lax
           files: ["**/internal/app/**"]
+          allow:
+            - github.com/jmmorell/mealmanager/internal/domain
           deny:
-            - pkg: github.com/jmmorell/mealmanager/internal/adapters
-              desc: "app reaches adapters only through ports it declares; see docs/architecture.md"
-            - pkg: github.com/jmmorell/mealmanager/internal/config
-              desc: "app receives its values as arguments; only cmd/ reads config; see docs/architecture.md"
+            - pkg: github.com/jmmorell/mealmanager
+              desc: "app imports only domain, and reaches adapters through ports it declares; see docs/architecture.md"
         http-adapter:
+          list-mode: lax
           files: ["**/internal/adapters/http/**", "!$test"]
+          allow:
+            - github.com/jmmorell/mealmanager/internal/app
+            - github.com/jmmorell/mealmanager/internal/domain
+            - github.com/jmmorell/mealmanager/internal/adapters/http
           deny:
-            - pkg: github.com/jmmorell/mealmanager/internal/adapters/sqlite
-              desc: "adapters never import each other; go through app; see docs/architecture.md"
+            - pkg: github.com/jmmorell/mealmanager
+              desc: "adapters import only app, domain and their own packages; see docs/architecture.md"
         sqlite-adapter:
+          list-mode: lax
           files: ["**/internal/adapters/sqlite/**"]
+          allow:
+            - github.com/jmmorell/mealmanager/internal/app
+            - github.com/jmmorell/mealmanager/internal/domain
+            - github.com/jmmorell/mealmanager/internal/adapters/sqlite
           deny:
-            - pkg: github.com/jmmorell/mealmanager/internal/adapters/http
-              desc: "adapters never import each other; go through app; see docs/architecture.md"
+            - pkg: github.com/jmmorell/mealmanager
+              desc: "adapters import only app, domain and their own packages; see docs/architecture.md"
   exclusions:
     generated: strict
     rules:

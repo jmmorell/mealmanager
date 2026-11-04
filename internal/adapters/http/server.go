@@ -26,18 +26,17 @@ func New(deps Deps) (http.Handler, error) {
 	}
 
 	mux := http.NewServeMux()
-	strict := api.NewStrictHandlerWithOptions(&server{service: deps.Service, logger: deps.Logger}, nil, api.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			writeProblem(w, http.StatusBadRequest, "invalid_request", err.Error())
-		},
+	strict := api.NewStrictHandlerWithOptions(&server{service: deps.Service}, nil, api.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: writeInvalidRequest,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			deps.Logger.ErrorContext(r.Context(), "handler failed", "error", err)
+			loggerFrom(r.Context()).ErrorContext(r.Context(), "handler failed", "error", err)
 			writeInternalError(w)
 		},
 	})
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
-		BaseRouter:  mux,
-		Middlewares: []api.MiddlewareFunc{authenticate},
+		BaseRouter:       mux,
+		Middlewares:      []api.MiddlewareFunc{authenticate},
+		ErrorHandlerFunc: writeInvalidRequest,
 	})
 
 	return withObservability(deps.Logger, withUnroutedProblems(mux)), nil
@@ -46,14 +45,13 @@ func New(deps Deps) (http.Handler, error) {
 // server implements the operations generated from the OpenAPI spec.
 type server struct {
 	service *app.Service
-	logger  *slog.Logger
 }
 
 var _ api.StrictServerInterface = (*server)(nil)
 
 func (s *server) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
 	if err := s.service.CheckHealth(ctx); err != nil {
-		s.logger.ErrorContext(ctx, "health check failed", "error", err)
+		loggerFrom(ctx).ErrorContext(ctx, "health check failed", "error", err)
 		return api.GetHealth503ApplicationProblemPlusJSONResponse{
 			ServiceUnavailableApplicationProblemPlusJSONResponse: api.ServiceUnavailableApplicationProblemPlusJSONResponse(
 				newProblem(http.StatusServiceUnavailable, "database_unavailable", "The database cannot be reached."),

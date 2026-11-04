@@ -1,6 +1,7 @@
 package httpadapter
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"log/slog"
@@ -18,6 +19,7 @@ func withObservability(logger *slog.Logger, next http.Handler) http.Handler {
 		log := logger.With("request_id", requestID)
 		w.Header().Set("X-Request-ID", requestID)
 		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		r = r.WithContext(context.WithValue(r.Context(), loggerKey{}, log))
 
 		defer func() {
 			if recovered := recover(); recovered != nil {
@@ -38,6 +40,16 @@ func withObservability(logger *slog.Logger, next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(recorder, r)
 	})
+}
+
+type loggerKey struct{}
+
+// loggerFrom returns the logger carrying the current request's ID.
+func loggerFrom(ctx context.Context) *slog.Logger {
+	if log, ok := ctx.Value(loggerKey{}).(*slog.Logger); ok {
+		return log
+	}
+	return slog.Default()
 }
 
 type statusRecorder struct {
