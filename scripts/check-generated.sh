@@ -15,7 +15,7 @@ after=$(snapshot)
 
 if [[ "$before" != "$after" ]]; then
   echo "Generated code was out of date and has been regenerated:" >&2
-  diff <(echo "$before") <(echo "$after") | grep '^>' | awk '{print "  " $3}' >&2
+  diff <(echo "$before") <(echo "$after") | grep '^>' | awk '{print "  " $3}' >&2 || true
   echo "Review and commit the result." >&2
   exit 1
 fi

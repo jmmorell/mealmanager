@@ -8,7 +8,7 @@ Write everything in the repo in English, apart from the Catalan translations in 
 
 `make check` is the definition of done: it runs what CI runs, and it must pass before you finish a task. `make help` lists the other targets.
 
-On a new clone, run `make hooks` and copy `.env.example` to `.env`. The Claude Code hooks need `jq`.
+On a new clone, run `make hooks`, and ask the user to copy `.env.example` to `.env`, a file agents have no access to. The Claude Code hooks need `jq`.
 
 ## Making changes
 
