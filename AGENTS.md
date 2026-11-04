@@ -19,7 +19,7 @@ On a new clone, run `make hooks` and copy `.env.example` to `.env`. The Claude C
 
 ## Git
 
-Work on one branch per task, created from `main`, with Conventional Commits. Commit freely; the user authorizes each push, PR and merge.
+Work on one branch per task, created from `main`, with Conventional Commits. Commit freely; the user authorizes each push, PR and merge. After a PR is merged, run `make prune-branches`.
 
 ## Read when relevant
 

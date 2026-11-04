@@ -11,13 +11,13 @@
       "Bash(git switch:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(git restore:*)",
       "Bash(gh issue view:*)",
       "Bash(gh issue list:*)",
       "Bash(gh pr view:*)",
       "Bash(gh pr diff:*)"
     ],
     "ask": [
+      "Bash(git restore:*)",
       "Bash(git push:*)",
       "Bash(gh pr create:*)",
       "Bash(gh pr merge:*)",
@@ -33,6 +33,8 @@
       "Bash(rm -rf:*)",
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",
+      "Bash(git branch -D:*)",
+      "Bash(git branch --delete --force:*)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(gh repo delete:*)"

@@ -53,6 +53,10 @@ migration: ## Create a SQL migration: make migration name=add_recipes
 	@test -n "$(name)" || { echo "usage: make migration name=add_recipes" >&2; exit 2; }
 	$(TOOL) goose -dir internal/adapters/sqlite/migrations -s create $(name) sql
 
+.PHONY: prune-branches
+prune-branches: ## Switch to an updated main and delete merged branches whose remote is gone
+	@scripts/prune-branches.sh
+
 .PHONY: hooks
 hooks: ## Enable the git hooks; run once per clone
 	git config core.hooksPath .githooks
