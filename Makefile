@@ -1,0 +1,58 @@
+TOOL := go tool -modfile=tools/go.mod
+VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+.PHONY: check
+check: generate-check tidy-check fmt-check lint test ## Run every check; the definition of done and of CI
+
+.PHONY: generate
+generate: ## Regenerate code from api/openapi.yaml and the SQL files
+	$(TOOL) oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
+	$(TOOL) sqlc generate
+
+.PHONY: generate-check
+generate-check: ## Fail if generated code is out of date
+	@scripts/check-generated.sh
+
+.PHONY: tidy-check
+tidy-check: ## Fail if go.mod or go.sum need tidying
+	go mod tidy -diff
+	cd tools && go mod tidy -diff
+
+.PHONY: fmt
+fmt: ## Format the code
+	$(TOOL) golangci-lint fmt
+
+.PHONY: fmt-check
+fmt-check: ## Fail if the code is not formatted
+	$(TOOL) golangci-lint fmt --diff
+
+.PHONY: lint
+lint: ## Run the linters, including the hexagon's import rules
+	$(TOOL) golangci-lint run
+
+.PHONY: test
+test: ## Run all tests
+	go test ./...
+
+.PHONY: build
+build: ## Build bin/api
+	CGO_ENABLED=0 go build -ldflags "-X main.version=$(VERSION)" -o bin/api ./cmd/api
+
+.PHONY: run
+run: ## Run the API, loading .env if it exists
+	@set -a; [ ! -f .env ] || . ./.env; set +a; go run -ldflags "-X main.version=$(VERSION)" ./cmd/api
+
+.PHONY: migration
+migration: ## Create a SQL migration: make migration name=add_recipes
+	@test -n "$(name)" || { echo "usage: make migration name=add_recipes" >&2; exit 2; }
+	$(TOOL) goose -dir internal/adapters/sqlite/migrations -s create $(name) sql
+
+.PHONY: hooks
+hooks: ## Enable the git hooks; run once per clone
+	git config core.hooksPath .githooks

@@ -1,0 +1,3 @@
+# A single hexagon, with its boundaries enforced by the linter
+
+We use a strict hexagonal architecture with one core (`domain`, `app`) and adapters around it, rather than organising by feature or by one hexagon per feature. Recipes, diets and meal plans are closely related, and meal plans need the other two, so module boundaries between them would add cost without isolating anything. This is more ceremony than a personal project strictly needs, accepted to keep the core independent of its adapters. Agents can break a rule they haven't read, so `depguard` enforces the boundaries in `make check` rather than documentation alone.
