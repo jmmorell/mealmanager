@@ -121,6 +121,42 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for Unit.
+const (
+	Cup        Unit = "cup"
+	G          Unit = "g"
+	Kg         Unit = "kg"
+	L          Unit = "l"
+	Ml         Unit = "ml"
+	Piece      Unit = "piece"
+	Tablespoon Unit = "tablespoon"
+	Teaspoon   Unit = "teaspoon"
+)
+
+// Valid indicates whether the value is a known member of the Unit enum.
+func (e Unit) Valid() bool {
+	switch e {
+	case Cup:
+		return true
+	case G:
+		return true
+	case Kg:
+		return true
+	case L:
+		return true
+	case Ml:
+		return true
+	case Piece:
+		return true
+	case Tablespoon:
+		return true
+	case Teaspoon:
+		return true
+	default:
+		return false
+	}
+}
+
 // Allergen One of the 14 allergens that EU law requires food to declare.
 type Allergen string
 
@@ -189,6 +225,32 @@ type IngredientInput struct {
 	PieceWeightG *float64 `json:"piece_weight_g,omitempty"`
 }
 
+// IngredientLine defines model for IngredientLine.
+type IngredientLine struct {
+	IngredientId   int64    `json:"ingredient_id"`
+	IngredientName string   `json:"ingredient_name"`
+	Note           *string  `json:"note,omitempty"`
+	Quantity       *float64 `json:"quantity,omitempty"`
+
+	// Unit How a line measures its quantity: grams, kilograms, millilitres, litres,
+	// tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
+	Unit *Unit `json:"unit,omitempty"`
+}
+
+// IngredientLineInput How much of one ingredient a recipe needs. Leave out both `quantity` and
+// `unit` for an amount to taste.
+type IngredientLineInput struct {
+	IngredientId int64 `json:"ingredient_id"`
+
+	// Note How to prepare it, such as "finely chopped".
+	Note     *string  `json:"note,omitempty"`
+	Quantity *float64 `json:"quantity,omitempty"`
+
+	// Unit How a line measures its quantity: grams, kilograms, millilitres, litres,
+	// tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
+	Unit *Unit `json:"unit,omitempty"`
+}
+
 // IngredientList defines model for IngredientList.
 type IngredientList struct {
 	Items []Ingredient `json:"items"`
@@ -251,6 +313,39 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// Recipe defines model for Recipe.
+type Recipe struct {
+	CookMinutes *int             `json:"cook_minutes,omitempty"`
+	Description *string          `json:"description,omitempty"`
+	Id          int64            `json:"id"`
+	Lines       []IngredientLine `json:"lines"`
+	Name        string           `json:"name"`
+	PrepMinutes *int             `json:"prep_minutes,omitempty"`
+	Servings    int              `json:"servings"`
+	Source      *string          `json:"source,omitempty"`
+	Steps       []string         `json:"steps"`
+}
+
+// RecipeInput A recipe as a client sends it. The same ingredient may appear on several lines.
+type RecipeInput struct {
+	CookMinutes *int                  `json:"cook_minutes,omitempty"`
+	Description *string               `json:"description,omitempty"`
+	Lines       []IngredientLineInput `json:"lines"`
+	Name        string                `json:"name"`
+	PrepMinutes *int                  `json:"prep_minutes,omitempty"`
+	Servings    int                   `json:"servings"`
+
+	// Source Where the recipe comes from, such as a book or a URL.
+	Source *string `json:"source,omitempty"`
+
+	// Steps The steps, in order.
+	Steps []string `json:"steps"`
+}
+
+// Unit How a line measures its quantity: grams, kilograms, millilitres, litres,
+// tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
+type Unit string
+
 // Id defines model for Id.
 type Id = int64
 
@@ -299,6 +394,9 @@ type CreateIngredientJSONRequestBody = IngredientInput
 // ReplaceIngredientJSONRequestBody defines body for ReplaceIngredient for application/json ContentType.
 type ReplaceIngredientJSONRequestBody = IngredientInput
 
+// CreateRecipeJSONRequestBody defines body for CreateRecipe for application/json ContentType.
+type CreateRecipeJSONRequestBody = RecipeInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealth Check that the service can reach its database
@@ -319,6 +417,12 @@ type ServerInterface interface {
 	// ReplaceIngredient Replace an ingredient's description
 	// (PUT /v1/ingredients/{id})
 	ReplaceIngredient(w http.ResponseWriter, r *http.Request, id Id)
+	// CreateRecipe Add a recipe
+	// (POST /v1/recipes)
+	CreateRecipe(w http.ResponseWriter, r *http.Request)
+	// GetRecipe Get a recipe
+	// (GET /v1/recipes/{id})
+	GetRecipe(w http.ResponseWriter, r *http.Request, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -483,6 +587,46 @@ func (siw *ServerInterfaceWrapper) ReplaceIngredient(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// CreateRecipe operation middleware
+func (siw *ServerInterfaceWrapper) CreateRecipe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRecipe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRecipe operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecipe(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -609,6 +753,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ingredients", wrapper.CreateIngredient)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ingredients/{id}", wrapper.GetIngredient)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ingredients/{id}", wrapper.ReplaceIngredient)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/recipes", wrapper.CreateRecipe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/recipes/{id}", wrapper.GetRecipe)
 
 	return m
 }
@@ -1098,6 +1244,168 @@ func (response ReplaceIngredient500ApplicationProblemPlusJSONResponse) VisitRepl
 	return err
 }
 
+type CreateRecipeRequestObject struct {
+	Body *CreateRecipeJSONRequestBody
+}
+
+type CreateRecipeResponseObject interface {
+	VisitCreateRecipeResponse(w http.ResponseWriter) error
+}
+
+type CreateRecipe201JSONResponse Recipe
+
+func (response CreateRecipe201JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRecipe400ApplicationProblemPlusJSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRecipe401ApplicationProblemPlusJSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRecipe500ApplicationProblemPlusJSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetRecipeResponseObject interface {
+	VisitGetRecipeResponse(w http.ResponseWriter) error
+}
+
+type GetRecipe200JSONResponse Recipe
+
+func (response GetRecipe200JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe400ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe401ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe404ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe500ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Check that the service can reach its database
@@ -1118,6 +1426,12 @@ type StrictServerInterface interface {
 	// ReplaceIngredient Replace an ingredient's description
 	// (PUT /v1/ingredients/{id})
 	ReplaceIngredient(ctx context.Context, request ReplaceIngredientRequestObject) (ReplaceIngredientResponseObject, error)
+	// CreateRecipe Add a recipe
+	// (POST /v1/recipes)
+	CreateRecipe(ctx context.Context, request CreateRecipeRequestObject) (CreateRecipeResponseObject, error)
+	// GetRecipe Get a recipe
+	// (GET /v1/recipes/{id})
+	GetRecipe(ctx context.Context, request GetRecipeRequestObject) (GetRecipeResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -1323,62 +1637,128 @@ func (sh *strictHandler) ReplaceIngredient(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// CreateRecipe operation middleware
+func (sh *strictHandler) CreateRecipe(w http.ResponseWriter, r *http.Request) {
+	var request CreateRecipeRequestObject
+
+	var body CreateRecipeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateRecipe(ctx, request.(CreateRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRecipeResponseObject); ok {
+		if err := validResponse.VisitCreateRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipe operation middleware
+func (sh *strictHandler) GetRecipe(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetRecipeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRecipe(ctx, request.(GetRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecipeResponseObject); ok {
+		if err := validResponse.VisitGetRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

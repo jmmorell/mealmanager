@@ -14,6 +14,7 @@ var ErrNotFound = errors.New("not found")
 type Database interface {
 	Ping(ctx context.Context) error
 	IngredientStore
+	RecipeStore
 }
 
 // Info identifies the running service.

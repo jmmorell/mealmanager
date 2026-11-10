@@ -24,3 +24,30 @@ type Ingredient struct {
 	DensityGPerMl sql.NullFloat64
 	PieceWeightG  sql.NullFloat64
 }
+
+type Recipe struct {
+	ID          int64
+	Name        string
+	NameKey     string
+	Description sql.NullString
+	Servings    int64
+	PrepMinutes sql.NullInt64
+	CookMinutes sql.NullInt64
+	Source      sql.NullString
+	DeletedAt   sql.NullString
+}
+
+type RecipeLine struct {
+	RecipeID     int64
+	Position     int64
+	IngredientID int64
+	Quantity     sql.NullFloat64
+	Unit         sql.NullString
+	Note         sql.NullString
+}
+
+type RecipeStep struct {
+	RecipeID int64
+	Position int64
+	Text     string
+}

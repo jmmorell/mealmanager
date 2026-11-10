@@ -1,0 +1,83 @@
+package httpadapter
+
+import (
+	"context"
+
+	"github.com/jmmorell/mealmanager/internal/adapters/http/api"
+	"github.com/jmmorell/mealmanager/internal/app"
+	"github.com/jmmorell/mealmanager/internal/domain"
+)
+
+func (s *server) CreateRecipe(ctx context.Context, req api.CreateRecipeRequestObject) (api.CreateRecipeResponseObject, error) {
+	created, err := s.service.CreateRecipe(ctx, recipeFromInput(*req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateRecipe201JSONResponse(recipeToAPI(created)), nil
+}
+
+func (s *server) GetRecipe(ctx context.Context, req api.GetRecipeRequestObject) (api.GetRecipeResponseObject, error) {
+	recipe, err := s.service.GetRecipe(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetRecipe200JSONResponse(recipeToAPI(recipe)), nil
+}
+
+func recipeFromInput(in api.RecipeInput) domain.Recipe {
+	out := domain.Recipe{
+		Name:        in.Name,
+		Description: deref(in.Description),
+		Servings:    in.Servings,
+		PrepMinutes: in.PrepMinutes,
+		CookMinutes: in.CookMinutes,
+		Source:      deref(in.Source),
+		Lines:       make([]domain.IngredientLine, len(in.Lines)),
+		Steps:       in.Steps,
+	}
+	for i, line := range in.Lines {
+		out.Lines[i] = domain.IngredientLine{
+			IngredientID: line.IngredientId,
+			Quantity:     line.Quantity,
+			Unit:         domain.Unit(deref(line.Unit)),
+			Note:         deref(line.Note),
+		}
+	}
+	return out
+}
+
+func recipeToAPI(detail app.RecipeDetail) api.Recipe {
+	r := detail.Recipe
+	out := api.Recipe{
+		Id:          r.ID,
+		Name:        r.Name,
+		Description: optional(r.Description),
+		Servings:    r.Servings,
+		PrepMinutes: r.PrepMinutes,
+		CookMinutes: r.CookMinutes,
+		Source:      optional(r.Source),
+		Lines:       make([]api.IngredientLine, len(r.Lines)),
+		Steps:       r.Steps,
+	}
+	for i, line := range r.Lines {
+		out.Lines[i] = api.IngredientLine{
+			IngredientId:   line.IngredientID,
+			IngredientName: detail.Ingredients[line.IngredientID].Name,
+			Quantity:       line.Quantity,
+			Note:           optional(line.Note),
+		}
+		if line.Unit != "" {
+			unit := api.Unit(line.Unit)
+			out.Lines[i].Unit = &unit
+		}
+	}
+	return out
+}
+
+// optional returns nil for an empty string, which the API leaves out.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
