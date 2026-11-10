@@ -3,7 +3,9 @@ package httpadapter_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -267,4 +269,51 @@ func TestARecipeCannotBeScaledOutsideTheServingsBounds(t *testing.T) {
 	body := assertMatchesSpec(t, http.MethodGet, path, res)
 	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
 	assertInvalidFields(t, body, "servings")
+}
+
+func (k kitchen) createRecipesNamed(t *testing.T, names ...string) map[string]int64 {
+	t.Helper()
+	ids := map[string]int64{}
+	for _, name := range names {
+		ids[name] = k.createRecipe(t, `{"name": "`+name+`", "servings": 2, "steps": ["Fer-ho."],
+			"lines": [{"ingredient_id": `+itoa(k.egg)+`, "quantity": 2, "unit": "piece"}]}`)
+	}
+	return ids
+}
+
+func TestRecipesAreListedByNameWithOnlyTheirSummary(t *testing.T) {
+	k := newKitchen(t)
+	ids := k.createRecipesNamed(t, "Truita", "Ou ferrat", "Ànec")
+
+	res := k.do(http.MethodGet, "/v1/recipes", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, "/v1/recipes", res)
+	assertStatus(t, res, http.StatusOK)
+	assertJSONEqual(t, body, `{"total": 3, "items": [
+		{"id": `+itoa(ids["Ànec"])+`, "name": "Ànec", "servings": 2},
+		{"id": `+itoa(ids["Ou ferrat"])+`, "name": "Ou ferrat", "servings": 2},
+		{"id": `+itoa(ids["Truita"])+`, "name": "Truita", "servings": 2}
+	]}`)
+}
+
+func TestRecipesAreSearchedAndPaged(t *testing.T) {
+	k := newKitchen(t)
+	k.createRecipesNamed(t, "Truita de patates", "Truita francesa", "TRUITA d'espinacs", "Ou dur")
+
+	path := "/v1/recipes?name=" + url.QueryEscape("truíta") + "&limit=2&offset=1"
+	res := k.do(http.MethodGet, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, res)
+	names, total := listedNames(t, body)
+	if want := []string{"Truita de patates", "Truita francesa"}; !slices.Equal(names, want) || total != 3 {
+		t.Errorf("listed %v (total %d), want %v (total 3)", names, total, want)
+	}
+}
+
+func TestListingRecipesRejectsAPageOutOfBounds(t *testing.T) {
+	res := newTestServer(t).do(http.MethodGet, "/v1/recipes?limit=0", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, "/v1/recipes", res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "limit")
 }

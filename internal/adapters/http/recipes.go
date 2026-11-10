@@ -24,6 +24,18 @@ func (s *server) GetRecipe(ctx context.Context, req api.GetRecipeRequestObject) 
 	return api.GetRecipe200JSONResponse(recipeToAPI(recipe)), nil
 }
 
+func (s *server) ListRecipes(ctx context.Context, req api.ListRecipesRequestObject) (api.ListRecipesResponseObject, error) {
+	page, err := s.service.ListRecipes(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.RecipeSummary, len(page.Items))
+	for i, r := range page.Items {
+		items[i] = api.RecipeSummary{Id: r.ID, Name: r.Name, Servings: r.Servings}
+	}
+	return api.ListRecipes200JSONResponse{Items: items, Total: page.Total}, nil
+}
+
 func recipeFromInput(in api.RecipeInput) domain.Recipe {
 	out := domain.Recipe{
 		Name:        in.Name,

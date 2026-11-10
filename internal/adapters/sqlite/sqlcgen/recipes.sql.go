@@ -10,6 +10,18 @@ import (
 	"database/sql"
 )
 
+const countRecipes = `-- name: CountRecipes :one
+SELECT count(*) FROM recipes
+WHERE name_key LIKE ?1 ESCAPE '\' AND deleted_at IS NULL
+`
+
+func (q *Queries) CountRecipes(ctx context.Context, pattern string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRecipes, pattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createRecipe = `-- name: CreateRecipe :one
 INSERT INTO recipes (name, name_key, description, servings, prep_minutes, cook_minutes, source)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -151,6 +163,49 @@ func (q *Queries) ListRecipeSteps(ctx context.Context, recipeID int64) ([]Recipe
 	for rows.Next() {
 		var i RecipeStep
 		if err := rows.Scan(&i.RecipeID, &i.Position, &i.Text); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecipes = `-- name: ListRecipes :many
+SELECT id, name, servings FROM recipes
+WHERE name_key LIKE ?1 ESCAPE '\' AND deleted_at IS NULL
+ORDER BY name_key, id
+LIMIT ?3 OFFSET ?2
+`
+
+type ListRecipesParams struct {
+	Pattern   string
+	RowOffset int64
+	RowLimit  int64
+}
+
+type ListRecipesRow struct {
+	ID       int64
+	Name     string
+	Servings int64
+}
+
+// pattern is a LIKE pattern over name_key that escapes with a backslash.
+func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]ListRecipesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecipes, arg.Pattern, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecipesRow
+	for rows.Next() {
+		var i ListRecipesRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Servings); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -80,6 +80,27 @@ func (db *DB) GetRecipe(ctx context.Context, id int64) (domain.Recipe, error) {
 	return recipe, nil
 }
 
+// ListRecipes returns a page of the recipes, not deleted, whose name key
+// contains fragment, and how many match in all.
+func (db *DB) ListRecipes(ctx context.Context, fragment string, page domain.Page) ([]app.RecipeSummary, int, error) {
+	pattern := containing(fragment)
+	rows, err := db.queries.ListRecipes(ctx, sqlcgen.ListRecipesParams{
+		Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list recipes: %w", err)
+	}
+	total, err := db.queries.CountRecipes(ctx, pattern)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count recipes: %w", err)
+	}
+	items := make([]app.RecipeSummary, len(rows))
+	for i, row := range rows {
+		items[i] = app.RecipeSummary{ID: row.ID, Name: row.Name, Servings: int(row.Servings)}
+	}
+	return items, int(total), nil
+}
+
 func writeLinesAndSteps(ctx context.Context, q *sqlcgen.Queries, id int64, in domain.Recipe) error {
 	for i, line := range in.Lines {
 		err := q.CreateRecipeLine(ctx, sqlcgen.CreateRecipeLineParams{

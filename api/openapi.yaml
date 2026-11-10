@@ -168,6 +168,28 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
   /v1/recipes:
+    get:
+      operationId: listRecipes
+      summary: List or search recipes
+      description: Sorted by name, ignoring case and accents. Get a recipe for its full detail.
+      tags: [recipes]
+      parameters:
+        - $ref: "#/components/parameters/Name"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: A page of recipes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       operationId: createRecipe
       summary: Add a recipe
@@ -591,6 +613,30 @@ components:
             $ref: "#/components/schemas/AnimalSource"
         nutrition_per_serving:
           $ref: "#/components/schemas/NutritionPerServing"
+    RecipeSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, servings]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        servings:
+          type: integer
+    RecipeList:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeSummary"
+        total:
+          type: integer
+          description: How many recipes match, across all pages.
     NutritionPerServing:
       type: object
       additionalProperties: false

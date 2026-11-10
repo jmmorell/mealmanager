@@ -14,6 +14,37 @@ type RecipeStore interface {
 	CreateRecipe(ctx context.Context, in domain.Recipe) (int64, error)
 	// GetRecipe returns ErrNotFound if there is no recipe with id, or it is deleted.
 	GetRecipe(ctx context.Context, id int64) (domain.Recipe, error)
+	// ListRecipes returns a page of the recipes, not deleted, whose name key
+	// contains fragment, sorted by name key, and how many match in all.
+	ListRecipes(ctx context.Context, fragment string, page domain.Page) ([]RecipeSummary, int, error)
+}
+
+// RecipeSummary identifies a recipe in a list.
+type RecipeSummary struct {
+	ID       int64
+	Name     string
+	Servings int
+}
+
+// RecipePage is a page of a list of recipes.
+type RecipePage struct {
+	Items []RecipeSummary
+	// Total counts the matches across all pages.
+	Total int
+}
+
+// ListRecipes returns a page of the recipes whose name contains name, ignoring
+// case and accents. A nil limit or offset takes its default.
+func (s *Service) ListRecipes(ctx context.Context, name string, limit, offset *int) (RecipePage, error) {
+	page, err := domain.NewPage(limit, offset)
+	if err != nil {
+		return RecipePage{}, fmt.Errorf("list recipes: %w", err)
+	}
+	items, total, err := s.db.ListRecipes(ctx, domain.NameKey(name), page)
+	if err != nil {
+		return RecipePage{}, fmt.Errorf("list recipes: %w", err)
+	}
+	return RecipePage{Items: items, Total: total}, nil
 }
 
 // RecipeDetail is a recipe with the ingredients its lines refer to and the
