@@ -116,3 +116,31 @@ func (v *validator) line(field string, line IngredientLine) IngredientLine {
 	}
 	return line
 }
+
+// Contents returns the allergens and animal sources of a recipe: those of the
+// ingredients of all its lines, including lines to taste, in the canonical
+// order. catalogue holds the ingredients the lines refer to.
+func Contents(r Recipe, catalogue map[int64]Ingredient) ([]Allergen, []AnimalSource) {
+	hasAllergen := map[Allergen]bool{}
+	hasSource := map[AnimalSource]bool{}
+	for _, line := range r.Lines {
+		ingredient := catalogue[line.IngredientID]
+		for _, a := range ingredient.Allergens {
+			hasAllergen[a] = true
+		}
+		for _, s := range ingredient.AnimalSources {
+			hasSource[s] = true
+		}
+	}
+	return inOrder(allergens, hasAllergen), inOrder(animalSources, hasSource)
+}
+
+func inOrder[T comparable](order []T, present map[T]bool) []T {
+	result := []T{}
+	for _, value := range order {
+		if present[value] {
+			result = append(result, value)
+		}
+	}
+	return result
+}

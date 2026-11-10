@@ -84,13 +84,7 @@ func set[T comparable](v *validator, field string, values, known []T) []T {
 		}
 		present[value] = true
 	}
-	result := []T{}
-	for _, value := range known {
-		if present[value] {
-			result = append(result, value)
-		}
-	}
-	return result
+	return inOrder(known, present)
 }
 
 func contains[T comparable](values []T, value T) bool {

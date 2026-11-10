@@ -178,3 +178,30 @@ func TestReadingAMissingRecipeIsNotFound(t *testing.T) {
 	body := assertMatchesSpec(t, http.MethodGet, "/v1/recipes/999", res)
 	assertProblem(t, res, body, http.StatusNotFound, "not_found")
 }
+
+func TestARecipeShowsTheAllergensAndAnimalSourcesOfItsIngredients(t *testing.T) {
+	k := newKitchen(t)
+	plantBased := k.createRecipe(t, `{"name": "Patates amb sal", "servings": 1, "steps": ["Bullir."],
+		"lines": [{"ingredient_id": `+itoa(k.potato)+`, "quantity": 300, "unit": "g"}, {"ingredient_id": `+itoa(k.salt)+`}]}`)
+	omelette := k.createRecipe(t, k.omelette())
+
+	for id, want := range map[int64]string{
+		plantBased: `{"allergens": [], "animal_sources": []}`,
+		omelette:   `{"allergens": ["eggs"], "animal_sources": ["egg"]}`,
+	} {
+		path := recipePath(id)
+		body := assertMatchesSpec(t, http.MethodGet, path, k.do(http.MethodGet, path, testAPIKey))
+		assertJSONFields(t, body, want)
+	}
+}
+
+func TestChangingAnIngredientChangesTheRecipesThatUseIt(t *testing.T) {
+	k := newKitchen(t)
+	id := k.createRecipe(t, k.omelette())
+	res := k.doJSON(http.MethodPut, ingredientPath(k.salt), `{"name": "Sal", "allergens": ["celery"], "animal_sources": ["shellfish"]}`)
+	assertStatus(t, res, http.StatusOK)
+
+	body := readBody(t, k.do(http.MethodGet, recipePath(id), testAPIKey))
+
+	assertJSONFields(t, body, `{"allergens": ["eggs", "celery"], "animal_sources": ["shellfish", "egg"]}`)
+}

@@ -16,10 +16,18 @@ type RecipeStore interface {
 	GetRecipe(ctx context.Context, id int64) (domain.Recipe, error)
 }
 
-// RecipeDetail is a recipe with the ingredients its lines refer to.
+// RecipeDetail is a recipe with the ingredients its lines refer to and the
+// values computed from them.
 type RecipeDetail struct {
-	Recipe      domain.Recipe
-	Ingredients map[int64]domain.Ingredient
+	Recipe        domain.Recipe
+	Ingredients   map[int64]domain.Ingredient
+	Allergens     []domain.Allergen
+	AnimalSources []domain.AnimalSource
+}
+
+func newRecipeDetail(recipe domain.Recipe, ingredients map[int64]domain.Ingredient) RecipeDetail {
+	allergens, sources := domain.Contents(recipe, ingredients)
+	return RecipeDetail{Recipe: recipe, Ingredients: ingredients, Allergens: allergens, AnimalSources: sources}
 }
 
 // CreateRecipe adds a recipe. It returns a *domain.ValidationError if the
@@ -32,7 +40,7 @@ func (s *Service) CreateRecipe(ctx context.Context, in domain.Recipe) (RecipeDet
 	if recipe.ID, err = s.db.CreateRecipe(ctx, recipe); err != nil {
 		return RecipeDetail{}, fmt.Errorf("create recipe: %w", err)
 	}
-	return RecipeDetail{Recipe: recipe, Ingredients: ingredients}, nil
+	return newRecipeDetail(recipe, ingredients), nil
 }
 
 // GetRecipe returns the recipe with id, or ErrNotFound.
@@ -48,7 +56,7 @@ func (s *Service) GetRecipe(ctx context.Context, id int64) (RecipeDetail, error)
 	if len(missing) > 0 {
 		return RecipeDetail{}, fmt.Errorf("get recipe %d: lines refer to missing ingredients: %v", id, missing)
 	}
-	return RecipeDetail{Recipe: recipe, Ingredients: ingredients}, nil
+	return newRecipeDetail(recipe, ingredients), nil
 }
 
 // validRecipe checks in, and that the ingredients of its lines exist, reporting

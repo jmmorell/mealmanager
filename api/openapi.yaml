@@ -541,7 +541,10 @@ components:
     Recipe:
       type: object
       additionalProperties: false
-      required: [id, name, servings, lines, steps]
+      description: |
+        A stored recipe with the values computed from its ingredients, which
+        always reflect the current catalogue.
+      required: [id, name, servings, lines, steps, allergens, animal_sources]
       properties:
         id:
           type: integer
@@ -566,6 +569,16 @@ components:
           type: array
           items:
             type: string
+        allergens:
+          type: array
+          description: The allergens of all its ingredients, including those to taste, in the order of the EU list.
+          items:
+            $ref: "#/components/schemas/Allergen"
+        animal_sources:
+          type: array
+          description: The animal sources of all its ingredients. Empty when the recipe is plant-based.
+          items:
+            $ref: "#/components/schemas/AnimalSource"
     Problem:
       type: object
       description: An RFC 9457 problem document.
