@@ -205,3 +205,27 @@ func TestChangingAnIngredientChangesTheRecipesThatUseIt(t *testing.T) {
 
 	assertJSONFields(t, body, `{"allergens": ["eggs", "celery"], "animal_sources": ["shellfish", "egg"]}`)
 }
+
+func TestARecipeShowsItsNutritionPerServingAndTheLinesLeftOut(t *testing.T) {
+	k := newKitchen(t)
+	id := k.createRecipe(t, k.omelette())
+	path := recipePath(id)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, k.do(http.MethodGet, path, testAPIKey))
+
+	// 300 g of egg, 600 g of potato and 92 g of oil (100 ml at 0.92 g/ml) make
+	// 1,704.28 kcal for 4 servings. The salt is to taste.
+	var recipe struct {
+		Nutrition map[string]any `json:"nutrition_per_serving"`
+	}
+	decode(t, body, &recipe)
+	got, _ := json.Marshal(map[string]any{
+		"energy_kcal":      recipe.Nutrition["energy_kcal"],
+		"energy_kj":        recipe.Nutrition["energy_kj"],
+		"protein":          recipe.Nutrition["protein"],
+		"complete":         recipe.Nutrition["complete"],
+		"incomplete_lines": recipe.Nutrition["incomplete_lines"],
+	})
+	assertJSONEqual(t, got, `{"energy_kcal": 426.07, "energy_kj": 1782.68, "protein": 12.45, "complete": false,
+		"incomplete_lines": [{"line": 3, "reason": "no_quantity"}]}`)
+}

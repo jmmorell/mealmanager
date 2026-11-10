@@ -544,7 +544,7 @@ components:
       description: |
         A stored recipe with the values computed from its ingredients, which
         always reflect the current catalogue.
-      required: [id, name, servings, lines, steps, allergens, animal_sources]
+      required: [id, name, servings, lines, steps, allergens, animal_sources, nutrition_per_serving]
       properties:
         id:
           type: integer
@@ -579,6 +579,47 @@ components:
           description: The animal sources of all its ingredients. Empty when the recipe is plant-based.
           items:
             $ref: "#/components/schemas/AnimalSource"
+        nutrition_per_serving:
+          $ref: "#/components/schemas/NutritionPerServing"
+    NutritionPerServing:
+      type: object
+      additionalProperties: false
+      description: |
+        The nutrition of one serving, rounded to hundredths, over the lines that
+        count. Energy is in kcal and kJ, the rest in grams. Unless `complete`,
+        it leaves out `incomplete_lines` and is lower than the real value.
+      required: [energy_kcal, energy_kj, fat, saturates, carbohydrate, sugars, protein, salt, complete, incomplete_lines]
+      properties:
+        energy_kcal: {type: number, format: double}
+        energy_kj: {type: number, format: double}
+        fat: {type: number, format: double}
+        saturates: {type: number, format: double}
+        carbohydrate: {type: number, format: double}
+        sugars: {type: number, format: double}
+        protein: {type: number, format: double}
+        salt: {type: number, format: double}
+        complete:
+          type: boolean
+          description: Whether every line counts.
+        incomplete_lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncompleteLine"
+    IncompleteLine:
+      type: object
+      additionalProperties: false
+      description: |
+        A line that does not count towards the nutrition: `no_quantity` for a
+        line to taste, `no_nutrition` when its ingredient has no nutrition facts,
+        and `no_piece_weight` for pieces of an ingredient without a piece weight.
+      required: [line, reason]
+      properties:
+        line:
+          type: integer
+          description: The index of the line in `lines`.
+        reason:
+          type: string
+          enum: [no_quantity, no_nutrition, no_piece_weight]
     Problem:
       type: object
       description: An RFC 9457 problem document.

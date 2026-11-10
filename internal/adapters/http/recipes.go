@@ -67,6 +67,7 @@ func recipeToAPI(detail app.RecipeDetail) api.Recipe {
 	for i, a := range detail.AnimalSources {
 		out.AnimalSources[i] = api.AnimalSource(a)
 	}
+	out.NutritionPerServing = nutritionToAPI(detail.Nutrition)
 	for i, line := range r.Lines {
 		out.Lines[i] = api.IngredientLine{
 			IngredientId:   line.IngredientID,
@@ -88,4 +89,23 @@ func optional(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func nutritionToAPI(n domain.NutritionPerServing) api.NutritionPerServing {
+	out := api.NutritionPerServing{
+		EnergyKcal:      n.EnergyKcal,
+		EnergyKj:        n.EnergyKJ,
+		Fat:             n.Fat,
+		Saturates:       n.Saturates,
+		Carbohydrate:    n.Carbohydrate,
+		Sugars:          n.Sugars,
+		Protein:         n.Protein,
+		Salt:            n.Salt,
+		Complete:        n.Complete(),
+		IncompleteLines: make([]api.IncompleteLine, len(n.IncompleteLines)),
+	}
+	for i, line := range n.IncompleteLines {
+		out.IncompleteLines[i] = api.IncompleteLine{Line: line.Line, Reason: api.IncompleteLineReason(line.Reason)}
+	}
+	return out
 }

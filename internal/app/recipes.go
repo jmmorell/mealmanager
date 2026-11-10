@@ -23,11 +23,18 @@ type RecipeDetail struct {
 	Ingredients   map[int64]domain.Ingredient
 	Allergens     []domain.Allergen
 	AnimalSources []domain.AnimalSource
+	Nutrition     domain.NutritionPerServing
 }
 
 func newRecipeDetail(recipe domain.Recipe, ingredients map[int64]domain.Ingredient) RecipeDetail {
 	allergens, sources := domain.Contents(recipe, ingredients)
-	return RecipeDetail{Recipe: recipe, Ingredients: ingredients, Allergens: allergens, AnimalSources: sources}
+	return RecipeDetail{
+		Recipe:        recipe,
+		Ingredients:   ingredients,
+		Allergens:     allergens,
+		AnimalSources: sources,
+		Nutrition:     domain.NutritionOf(recipe, ingredients),
+	}
 }
 
 // CreateRecipe adds a recipe. It returns a *domain.ValidationError if the
