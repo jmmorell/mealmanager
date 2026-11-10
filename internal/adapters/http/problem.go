@@ -23,12 +23,13 @@ func newProblem(status int, code, detail string) api.Problem {
 // writeProblem sends an error from outside the generated handlers, where the
 // strict response types are unavailable.
 func writeProblem(w http.ResponseWriter, status int, code, detail string) {
-	sendProblem(w, newProblem(status, code, detail))
+	sendProblem(w, status, newProblem(status, code, detail))
 }
 
-func sendProblem(w http.ResponseWriter, problem api.Problem) {
+// sendProblem sends a problem document, which may extend api.Problem.
+func sendProblem(w http.ResponseWriter, status int, problem any) {
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(problem.Status)
+	w.WriteHeader(status)
 	// The status is already sent, so an encoding failure cannot be reported.
 	_ = json.NewEncoder(w).Encode(problem)
 }
@@ -37,9 +38,16 @@ func sendProblem(w http.ResponseWriter, problem api.Problem) {
 // errors as they are, and this is the one place that turns them into problems.
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var invalid *domain.ValidationError
+	var nameTaken *app.NameTakenError
 	switch {
 	case errors.As(err, &invalid):
-		sendProblem(w, invalidProblem("The request is invalid. Read errors to correct it.", invalid.Fields))
+		sendProblem(w, http.StatusBadRequest, invalidProblem("The request is invalid. Read errors to correct it.", invalid.Fields))
+	case errors.As(err, &nameTaken):
+		p := newProblem(http.StatusConflict, "ingredient_name_taken", "Another ingredient has this name. Reuse it.")
+		sendProblem(w, http.StatusConflict, api.IngredientNameTakenProblem{
+			Type: p.Type, Title: p.Title, Status: p.Status, Code: p.Code, Detail: p.Detail,
+			Ingredient: ingredientToAPI(nameTaken.Existing),
+		})
 	case errors.Is(err, app.ErrNotFound):
 		writeProblem(w, http.StatusNotFound, "not_found", "The resource does not exist.")
 	default:
@@ -74,5 +82,5 @@ func writeInvalidRequest(w http.ResponseWriter, _ *http.Request, err error) {
 	case errors.As(err, &missing):
 		field = missing.ParamName
 	}
-	sendProblem(w, invalidProblem("The request cannot be decoded.", []domain.FieldError{{Field: field, Message: err.Error()}}))
+	sendProblem(w, http.StatusBadRequest, invalidProblem("The request cannot be decoded.", []domain.FieldError{{Field: field, Message: err.Error()}}))
 }

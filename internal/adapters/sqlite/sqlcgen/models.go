@@ -11,6 +11,7 @@ import (
 type Ingredient struct {
 	ID            int64
 	Name          string
+	NameKey       string
 	Allergens     string
 	AnimalSources string
 	EnergyKcal    sql.NullFloat64

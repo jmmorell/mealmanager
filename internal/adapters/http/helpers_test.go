@@ -3,6 +3,7 @@ package httpadapter_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -70,3 +71,12 @@ func assertInvalidFields(t *testing.T, body []byte, want ...string) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func readBody(t *testing.T, res *http.Response) []byte {
+	t.Helper()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}

@@ -12,15 +12,16 @@ import (
 
 const createIngredient = `-- name: CreateIngredient :one
 INSERT INTO ingredients (
-    name, allergens, animal_sources,
+    name, name_key, allergens, animal_sources,
     energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt,
     density_g_per_ml, piece_weight_g
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
 type CreateIngredientParams struct {
 	Name          string
+	NameKey       string
 	Allergens     string
 	AnimalSources string
 	EnergyKcal    sql.NullFloat64
@@ -37,6 +38,7 @@ type CreateIngredientParams struct {
 func (q *Queries) CreateIngredient(ctx context.Context, arg CreateIngredientParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, createIngredient,
 		arg.Name,
+		arg.NameKey,
 		arg.Allergens,
 		arg.AnimalSources,
 		arg.EnergyKcal,
@@ -55,7 +57,7 @@ func (q *Queries) CreateIngredient(ctx context.Context, arg CreateIngredientPara
 }
 
 const getIngredient = `-- name: GetIngredient :one
-SELECT id, name, allergens, animal_sources, energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt, density_g_per_ml, piece_weight_g FROM ingredients WHERE id = ?
+SELECT id, name, name_key, allergens, animal_sources, energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt, density_g_per_ml, piece_weight_g FROM ingredients WHERE id = ?
 `
 
 func (q *Queries) GetIngredient(ctx context.Context, id int64) (Ingredient, error) {
@@ -64,6 +66,33 @@ func (q *Queries) GetIngredient(ctx context.Context, id int64) (Ingredient, erro
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.NameKey,
+		&i.Allergens,
+		&i.AnimalSources,
+		&i.EnergyKcal,
+		&i.Fat,
+		&i.Saturates,
+		&i.Carbohydrate,
+		&i.Sugars,
+		&i.Protein,
+		&i.Salt,
+		&i.DensityGPerMl,
+		&i.PieceWeightG,
+	)
+	return i, err
+}
+
+const getIngredientByNameKey = `-- name: GetIngredientByNameKey :one
+SELECT id, name, name_key, allergens, animal_sources, energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt, density_g_per_ml, piece_weight_g FROM ingredients WHERE name_key = ?
+`
+
+func (q *Queries) GetIngredientByNameKey(ctx context.Context, nameKey string) (Ingredient, error) {
+	row := q.db.QueryRowContext(ctx, getIngredientByNameKey, nameKey)
+	var i Ingredient
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.NameKey,
 		&i.Allergens,
 		&i.AnimalSources,
 		&i.EnergyKcal,

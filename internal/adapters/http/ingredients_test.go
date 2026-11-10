@@ -108,3 +108,33 @@ func TestRepeatedAllergensAndAnimalSourcesCollapseIntoSets(t *testing.T) {
 	}{created.Allergens, created.AnimalSources})
 	assertJSONEqual(t, got, `{"a": ["eggs"], "s": ["egg"]}`)
 }
+
+func TestAnIngredientNameIsTakenRegardlessOfCaseAndAccents(t *testing.T) {
+	server := newTestServer(t)
+	id := server.createIngredient(t, `{"name": "Pèsols", "allergens": [], "animal_sources": []}`)
+
+	res := server.doJSON(http.MethodPost, "/v1/ingredients", `{"name": " PESOLS ", "allergens": [], "animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/ingredients", res)
+	assertProblem(t, res, body, http.StatusConflict, "ingredient_name_taken")
+	var problem struct {
+		Ingredient api.Ingredient `json:"ingredient"`
+	}
+	decode(t, body, &problem)
+	if problem.Ingredient.Id != id || problem.Ingredient.Name != "Pèsols" {
+		t.Errorf("problem names ingredient %+v, want the existing Pèsols (id %d)", problem.Ingredient, id)
+	}
+}
+
+// createIngredient stores an ingredient and returns its id.
+func (s *testServer) createIngredient(t *testing.T, document string) int64 {
+	t.Helper()
+	res := s.doJSON(http.MethodPost, "/v1/ingredients", document)
+	body := readBody(t, res)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("create ingredient: status %d: %s", res.StatusCode, body)
+	}
+	var created api.Ingredient
+	decode(t, body, &created)
+	return created.Id
+}

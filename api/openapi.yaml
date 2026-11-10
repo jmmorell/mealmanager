@@ -89,6 +89,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/IngredientNameTaken"
         "500":
           $ref: "#/components/responses/InternalError"
   /v1/ingredients/{id}:
@@ -156,6 +158,14 @@ components:
             status: 404
             code: not_found
             detail: The resource does not exist.
+    IngredientNameTaken:
+      description: |
+        Another ingredient has the same name, ignoring case and accents. Code
+        `ingredient_name_taken`; `ingredient` is the existing one, to reuse.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/IngredientNameTakenProblem"
     Unauthorized:
       description: The API key is missing or invalid.
       headers:
@@ -341,6 +351,14 @@ components:
           description: The invalid fields, when the request failed validation.
           items:
             $ref: "#/components/schemas/FieldError"
+    IngredientNameTakenProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [ingredient]
+          properties:
+            ingredient:
+              $ref: "#/components/schemas/Ingredient"
     FieldError:
       type: object
       additionalProperties: false

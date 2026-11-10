@@ -19,6 +19,9 @@ linters:
         domain:
           list-mode: lax
           files: ["**/internal/domain/**"]
+          allow:
+            # Its own external tests import it.
+            - github.com/jmmorell/mealmanager/internal/domain
           deny:
             - pkg: github.com/jmmorell/mealmanager
               desc: "domain is the core of the hexagon and imports nothing from this module; see docs/architecture.md"

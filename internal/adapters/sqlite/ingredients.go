@@ -38,6 +38,19 @@ func (db *DB) GetIngredient(ctx context.Context, id int64) (domain.Ingredient, e
 	return ingredientFrom(row)
 }
 
+// GetIngredientByNameKey returns the ingredient whose name has this
+// domain.NameKey, or app.ErrNotFound.
+func (db *DB) GetIngredientByNameKey(ctx context.Context, key string) (domain.Ingredient, error) {
+	row, err := db.queries.GetIngredientByNameKey(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Ingredient{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Ingredient{}, fmt.Errorf("get ingredient by name: %w", err)
+	}
+	return ingredientFrom(row)
+}
+
 func ingredientParams(in domain.Ingredient) (sqlcgen.CreateIngredientParams, error) {
 	allergens, err := json.Marshal(in.Allergens)
 	if err != nil {
@@ -49,6 +62,7 @@ func ingredientParams(in domain.Ingredient) (sqlcgen.CreateIngredientParams, err
 	}
 	params := sqlcgen.CreateIngredientParams{
 		Name:          in.Name,
+		NameKey:       domain.NameKey(in.Name),
 		Allergens:     string(allergens),
 		AnimalSources: string(sources),
 		DensityGPerMl: nullable(in.Density),
