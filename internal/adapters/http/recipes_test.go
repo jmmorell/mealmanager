@@ -438,3 +438,45 @@ func TestRestoringAMissingRecipeIsNotFound(t *testing.T) {
 	body := assertMatchesSpec(t, http.MethodPost, "/v1/recipes/999/restore", res)
 	assertProblem(t, res, body, http.StatusNotFound, "not_found")
 }
+
+func TestAnIngredientNoRecipeUsesCanBeDeleted(t *testing.T) {
+	k := newKitchen(t)
+	k.createRecipesNamed(t, "Ou dur")
+	path := ingredientPath(k.potato)
+
+	res := k.do(http.MethodDelete, path, testAPIKey)
+
+	assertMatchesSpec(t, http.MethodDelete, path, res)
+	assertStatus(t, res, http.StatusNoContent)
+	res = k.do(http.MethodGet, path, testAPIKey)
+	assertProblem(t, res, readBody(t, res), http.StatusNotFound, "not_found")
+}
+
+func TestAnIngredientInUseCannotBeDeletedEvenByADeletedRecipe(t *testing.T) {
+	k := newKitchen(t)
+	ids := k.createRecipesNamed(t, "Ou dur", "Ou ferrat")
+	k.createRecipe(t, `{"name": "Patates", "servings": 1, "steps": ["Bullir."], "lines": [{"ingredient_id": `+itoa(k.potato)+`}]}`)
+	k.do(http.MethodDelete, recipePath(ids["Ou ferrat"]), testAPIKey)
+	path := ingredientPath(k.egg)
+
+	res := k.do(http.MethodDelete, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodDelete, path, res)
+	assertProblem(t, res, body, http.StatusConflict, "ingredient_in_use")
+	var problem struct {
+		Recipes json.RawMessage `json:"recipes"`
+	}
+	decode(t, body, &problem)
+	assertJSONEqual(t, problem.Recipes, `[
+		{"id": `+itoa(ids["Ou dur"])+`, "name": "Ou dur", "deleted": false},
+		{"id": `+itoa(ids["Ou ferrat"])+`, "name": "Ou ferrat", "deleted": true}
+	]`)
+	assertStatus(t, k.do(http.MethodGet, path, testAPIKey), http.StatusOK)
+}
+
+func TestDeletingAMissingIngredientIsNotFound(t *testing.T) {
+	res := newTestServer(t).do(http.MethodDelete, "/v1/ingredients/999", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodDelete, "/v1/ingredients/999", res)
+	assertProblem(t, res, body, http.StatusNotFound, "not_found")
+}

@@ -29,3 +29,13 @@ UPDATE ingredients SET
     energy_kcal = ?, fat = ?, saturates = ?, carbohydrate = ?, sugars = ?, protein = ?, salt = ?,
     density_g_per_ml = ?, piece_weight_g = ?
 WHERE id = ?;
+
+-- name: ListRecipesUsingIngredient :many
+-- Deleted recipes count too, so that restoring one never finds an ingredient missing.
+SELECT DISTINCT r.id, r.name, r.name_key, CAST(r.deleted_at IS NOT NULL AS BOOLEAN) AS deleted
+FROM recipes r JOIN recipe_lines l ON l.recipe_id = r.id
+WHERE l.ingredient_id = ?
+ORDER BY r.name_key, r.id;
+
+-- name: DeleteIngredient :execrows
+DELETE FROM ingredients WHERE id = ?;

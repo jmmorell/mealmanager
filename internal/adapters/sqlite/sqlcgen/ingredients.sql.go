@@ -68,6 +68,18 @@ func (q *Queries) CreateIngredient(ctx context.Context, arg CreateIngredientPara
 	return id, err
 }
 
+const deleteIngredient = `-- name: DeleteIngredient :execrows
+DELETE FROM ingredients WHERE id = ?
+`
+
+func (q *Queries) DeleteIngredient(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteIngredient, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getIngredient = `-- name: GetIngredient :one
 SELECT id, name, name_key, allergens, animal_sources, energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt, density_g_per_ml, piece_weight_g FROM ingredients WHERE id = ?
 `
@@ -158,6 +170,49 @@ func (q *Queries) ListIngredients(ctx context.Context, arg ListIngredientsParams
 			&i.Salt,
 			&i.DensityGPerMl,
 			&i.PieceWeightG,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecipesUsingIngredient = `-- name: ListRecipesUsingIngredient :many
+SELECT DISTINCT r.id, r.name, r.name_key, CAST(r.deleted_at IS NOT NULL AS BOOLEAN) AS deleted
+FROM recipes r JOIN recipe_lines l ON l.recipe_id = r.id
+WHERE l.ingredient_id = ?
+ORDER BY r.name_key, r.id
+`
+
+type ListRecipesUsingIngredientRow struct {
+	ID      int64
+	Name    string
+	NameKey string
+	Deleted bool
+}
+
+// Deleted recipes count too, so that restoring one never finds an ingredient missing.
+func (q *Queries) ListRecipesUsingIngredient(ctx context.Context, ingredientID int64) ([]ListRecipesUsingIngredientRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecipesUsingIngredient, ingredientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecipesUsingIngredientRow
+	for rows.Next() {
+		var i ListRecipesUsingIngredientRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.NameKey,
+			&i.Deleted,
 		); err != nil {
 			return nil, err
 		}

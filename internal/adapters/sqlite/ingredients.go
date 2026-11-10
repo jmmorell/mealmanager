@@ -96,6 +96,32 @@ func (db *DB) ListIngredients(ctx context.Context, fragment string, page domain.
 	return items, int(total), nil
 }
 
+// RecipesUsingIngredient returns the recipes, deleted ones included, with a
+// line that refers to the ingredient.
+func (db *DB) RecipesUsingIngredient(ctx context.Context, id int64) ([]app.RecipeUse, error) {
+	rows, err := db.queries.ListRecipesUsingIngredient(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("list recipes using ingredient %d: %w", id, err)
+	}
+	uses := make([]app.RecipeUse, len(rows))
+	for i, row := range rows {
+		uses[i] = app.RecipeUse{ID: row.ID, Name: row.Name, Deleted: row.Deleted}
+	}
+	return uses, nil
+}
+
+// DeleteIngredient deletes the ingredient, or returns app.ErrNotFound.
+func (db *DB) DeleteIngredient(ctx context.Context, id int64) error {
+	rows, err := db.queries.DeleteIngredient(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete ingredient %d: %w", id, err)
+	}
+	if rows == 0 {
+		return app.ErrNotFound
+	}
+	return nil
+}
+
 // containing returns a LIKE pattern, escaped with a backslash, that matches
 // any text containing fragment.
 func containing(fragment string) string {

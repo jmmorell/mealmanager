@@ -39,6 +39,7 @@ func sendProblem(w http.ResponseWriter, status int, problem any) {
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var invalid *domain.ValidationError
 	var nameTaken *app.NameTakenError
+	var inUse *app.InUseError
 	switch {
 	case errors.As(err, &invalid):
 		sendProblem(w, http.StatusBadRequest, invalidProblem("The request is invalid. Read errors to correct it.", invalid.Fields))
@@ -47,6 +48,16 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		sendProblem(w, http.StatusConflict, api.IngredientNameTakenProblem{
 			Type: p.Type, Title: p.Title, Status: p.Status, Code: p.Code, Detail: p.Detail,
 			Ingredient: ingredientToAPI(nameTaken.Existing),
+		})
+	case errors.As(err, &inUse):
+		p := newProblem(http.StatusConflict, "ingredient_in_use", "Recipes use this ingredient. Change them first.")
+		recipes := make([]api.RecipeUse, len(inUse.Recipes))
+		for i, r := range inUse.Recipes {
+			recipes[i] = api.RecipeUse{Id: r.ID, Name: r.Name, Deleted: r.Deleted}
+		}
+		sendProblem(w, http.StatusConflict, api.IngredientInUseProblem{
+			Type: p.Type, Title: p.Title, Status: p.Status, Code: p.Code, Detail: p.Detail,
+			Recipes: recipes,
 		})
 	case errors.Is(err, app.ErrNotFound):
 		writeProblem(w, http.StatusNotFound, "not_found", "The resource does not exist.")

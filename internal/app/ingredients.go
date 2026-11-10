@@ -21,6 +21,27 @@ type IngredientStore interface {
 	// ListIngredients returns a page of the ingredients whose name key contains
 	// fragment, sorted by name key, and how many match in all.
 	ListIngredients(ctx context.Context, fragment string, page domain.Page) ([]domain.Ingredient, int, error)
+	// RecipesUsingIngredient returns the recipes, deleted ones included, with
+	// a line that refers to the ingredient, sorted by name key.
+	RecipesUsingIngredient(ctx context.Context, id int64) ([]RecipeUse, error)
+	// DeleteIngredient returns ErrNotFound if there is no ingredient with id.
+	DeleteIngredient(ctx context.Context, id int64) error
+}
+
+// RecipeUse is a recipe that uses an ingredient.
+type RecipeUse struct {
+	ID      int64
+	Name    string
+	Deleted bool
+}
+
+// InUseError means recipes use an ingredient, which therefore cannot be deleted.
+type InUseError struct {
+	Recipes []RecipeUse
+}
+
+func (e *InUseError) Error() string {
+	return fmt.Sprintf("ingredient used by %d recipes", len(e.Recipes))
 }
 
 // IngredientPage is a page of a list of ingredients.
@@ -111,4 +132,21 @@ func (s *Service) ListIngredients(ctx context.Context, name string, limit, offse
 		return IngredientPage{}, fmt.Errorf("list ingredients: %w", err)
 	}
 	return IngredientPage{Items: items, Total: total}, nil
+}
+
+// DeleteIngredient deletes the ingredient with id. It returns an *InUseError
+// if any recipe uses it, deleted recipes included, and ErrNotFound if there
+// is none.
+func (s *Service) DeleteIngredient(ctx context.Context, id int64) error {
+	recipes, err := s.db.RecipesUsingIngredient(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete ingredient %d: %w", id, err)
+	}
+	if len(recipes) > 0 {
+		return fmt.Errorf("delete ingredient %d: %w", id, &InUseError{Recipes: recipes})
+	}
+	if err := s.db.DeleteIngredient(ctx, id); err != nil {
+		return fmt.Errorf("delete ingredient %d: %w", id, err)
+	}
+	return nil
 }

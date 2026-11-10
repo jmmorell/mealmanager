@@ -31,6 +31,13 @@ func (s *server) ReplaceIngredient(ctx context.Context, req api.ReplaceIngredien
 	return api.ReplaceIngredient200JSONResponse(ingredientToAPI(replaced)), nil
 }
 
+func (s *server) DeleteIngredient(ctx context.Context, req api.DeleteIngredientRequestObject) (api.DeleteIngredientResponseObject, error) {
+	if err := s.service.DeleteIngredient(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return api.DeleteIngredient204Response{}, nil
+}
+
 func (s *server) ListIngredients(ctx context.Context, req api.ListIngredientsRequestObject) (api.ListIngredientsResponseObject, error) {
 	page, err := s.service.ListIngredients(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
 	if err != nil {
