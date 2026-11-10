@@ -17,9 +17,16 @@ type RecipeStore interface {
 	ReplaceRecipe(ctx context.Context, in domain.Recipe) error
 	// GetRecipe returns ErrNotFound if there is no recipe with id, or it is deleted.
 	GetRecipe(ctx context.Context, id int64) (domain.Recipe, error)
-	// ListRecipes returns a page of the recipes, not deleted, whose name key
-	// contains fragment, sorted by name key, and how many match in all.
-	ListRecipes(ctx context.Context, fragment string, page domain.Page) ([]RecipeSummary, int, error)
+	// ListRecipes returns a page of the recipes whose name key contains
+	// fragment, sorted by name key, and how many match in all. It lists only
+	// deleted recipes if deleted is true, and only the others otherwise.
+	ListRecipes(ctx context.Context, fragment string, deleted bool, page domain.Page) ([]RecipeSummary, int, error)
+	// DeleteRecipe marks the recipe deleted, keeping it. It returns ErrNotFound
+	// if there is no recipe with id, or it is already deleted.
+	DeleteRecipe(ctx context.Context, id int64) error
+	// RestoreRecipe unmarks the recipe as deleted, if it is. It returns
+	// ErrNotFound if there is no recipe with id.
+	RestoreRecipe(ctx context.Context, id int64) error
 }
 
 // RecipeSummary identifies a recipe in a list.
@@ -37,13 +44,14 @@ type RecipePage struct {
 }
 
 // ListRecipes returns a page of the recipes whose name contains name, ignoring
-// case and accents. A nil limit or offset takes its default.
-func (s *Service) ListRecipes(ctx context.Context, name string, limit, offset *int) (RecipePage, error) {
+// case and accents: the deleted ones if deleted is true, and the others
+// otherwise. A nil limit or offset takes its default.
+func (s *Service) ListRecipes(ctx context.Context, name string, deleted bool, limit, offset *int) (RecipePage, error) {
 	page, err := domain.NewPage(limit, offset)
 	if err != nil {
 		return RecipePage{}, fmt.Errorf("list recipes: %w", err)
 	}
-	items, total, err := s.db.ListRecipes(ctx, domain.NameKey(name), page)
+	items, total, err := s.db.ListRecipes(ctx, domain.NameKey(name), deleted, page)
 	if err != nil {
 		return RecipePage{}, fmt.Errorf("list recipes: %w", err)
 	}
@@ -168,4 +176,22 @@ func (s *Service) ingredientsOf(ctx context.Context, lines []domain.IngredientLi
 		}
 	}
 	return ingredients, missing, nil
+}
+
+// DeleteRecipe deletes the recipe with id, keeping it so that it can be
+// restored. It returns ErrNotFound if there is none, or it is already deleted.
+func (s *Service) DeleteRecipe(ctx context.Context, id int64) error {
+	if err := s.db.DeleteRecipe(ctx, id); err != nil {
+		return fmt.Errorf("delete recipe %d: %w", id, err)
+	}
+	return nil
+}
+
+// RestoreRecipe restores the recipe with id if it is deleted. It returns
+// ErrNotFound if there is none.
+func (s *Service) RestoreRecipe(ctx context.Context, id int64) error {
+	if err := s.db.RestoreRecipe(ctx, id); err != nil {
+		return fmt.Errorf("restore recipe %d: %w", id, err)
+	}
+	return nil
 }

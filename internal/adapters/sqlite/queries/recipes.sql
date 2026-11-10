@@ -21,14 +21,15 @@ SELECT * FROM recipe_steps WHERE recipe_id = ? ORDER BY position;
 
 -- name: ListRecipes :many
 -- pattern is a LIKE pattern over name_key that escapes with a backslash.
+-- deleted selects the deleted recipes instead of the others.
 SELECT id, name, servings FROM recipes
-WHERE name_key LIKE sqlc.arg(pattern) ESCAPE '\' AND deleted_at IS NULL
+WHERE ((deleted_at IS NOT NULL) = CAST(sqlc.arg(deleted) AS BOOLEAN)) AND (name_key LIKE sqlc.arg(pattern) ESCAPE '\')
 ORDER BY name_key, id
 LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: CountRecipes :one
 SELECT count(*) FROM recipes
-WHERE name_key LIKE sqlc.arg(pattern) ESCAPE '\' AND deleted_at IS NULL;
+WHERE ((deleted_at IS NOT NULL) = CAST(sqlc.arg(deleted) AS BOOLEAN)) AND (name_key LIKE sqlc.arg(pattern) ESCAPE '\');
 
 -- name: UpdateRecipe :execrows
 UPDATE recipes SET
@@ -40,3 +41,10 @@ DELETE FROM recipe_lines WHERE recipe_id = ?;
 
 -- name: DeleteRecipeSteps :exec
 DELETE FROM recipe_steps WHERE recipe_id = ?;
+
+-- name: DeleteRecipe :execrows
+UPDATE recipes SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = ? AND deleted_at IS NULL;
+
+-- name: RestoreRecipe :execrows
+UPDATE recipes SET deleted_at = NULL WHERE id = ?;

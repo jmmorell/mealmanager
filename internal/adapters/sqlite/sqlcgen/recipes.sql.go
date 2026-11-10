@@ -12,11 +12,16 @@ import (
 
 const countRecipes = `-- name: CountRecipes :one
 SELECT count(*) FROM recipes
-WHERE name_key LIKE ?1 ESCAPE '\' AND deleted_at IS NULL
+WHERE ((deleted_at IS NOT NULL) = CAST(?1 AS BOOLEAN)) AND (name_key LIKE ?2 ESCAPE '\')
 `
 
-func (q *Queries) CountRecipes(ctx context.Context, pattern string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countRecipes, pattern)
+type CountRecipesParams struct {
+	Deleted bool
+	Pattern string
+}
+
+func (q *Queries) CountRecipes(ctx context.Context, arg CountRecipesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRecipes, arg.Deleted, arg.Pattern)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -92,6 +97,19 @@ type CreateRecipeStepParams struct {
 func (q *Queries) CreateRecipeStep(ctx context.Context, arg CreateRecipeStepParams) error {
 	_, err := q.db.ExecContext(ctx, createRecipeStep, arg.RecipeID, arg.Position, arg.Text)
 	return err
+}
+
+const deleteRecipe = `-- name: DeleteRecipe :execrows
+UPDATE recipes SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = ? AND deleted_at IS NULL
+`
+
+func (q *Queries) DeleteRecipe(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteRecipe, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteRecipeLines = `-- name: DeleteRecipeLines :exec
@@ -196,12 +214,13 @@ func (q *Queries) ListRecipeSteps(ctx context.Context, recipeID int64) ([]Recipe
 
 const listRecipes = `-- name: ListRecipes :many
 SELECT id, name, servings FROM recipes
-WHERE name_key LIKE ?1 ESCAPE '\' AND deleted_at IS NULL
+WHERE ((deleted_at IS NOT NULL) = CAST(?1 AS BOOLEAN)) AND (name_key LIKE ?2 ESCAPE '\')
 ORDER BY name_key, id
-LIMIT ?3 OFFSET ?2
+LIMIT ?4 OFFSET ?3
 `
 
 type ListRecipesParams struct {
+	Deleted   bool
 	Pattern   string
 	RowOffset int64
 	RowLimit  int64
@@ -214,8 +233,14 @@ type ListRecipesRow struct {
 }
 
 // pattern is a LIKE pattern over name_key that escapes with a backslash.
+// deleted selects the deleted recipes instead of the others.
 func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]ListRecipesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listRecipes, arg.Pattern, arg.RowOffset, arg.RowLimit)
+	rows, err := q.db.QueryContext(ctx, listRecipes,
+		arg.Deleted,
+		arg.Pattern,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -235,6 +260,18 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const restoreRecipe = `-- name: RestoreRecipe :execrows
+UPDATE recipes SET deleted_at = NULL WHERE id = ?
+`
+
+func (q *Queries) RestoreRecipe(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, restoreRecipe, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateRecipe = `-- name: UpdateRecipe :execrows

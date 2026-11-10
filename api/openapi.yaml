@@ -175,6 +175,12 @@ paths:
       tags: [recipes]
       parameters:
         - $ref: "#/components/parameters/Name"
+        - name: deleted
+          in: query
+          description: List only the deleted recipes, to find one to restore, instead of the others.
+          schema:
+            type: boolean
+            default: false
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:
@@ -263,6 +269,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Recipe"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteRecipe
+      summary: Delete a recipe
+      description: |
+        The recipe is kept, and can be restored; until then it answers as if it
+        did not exist, and is listed only with `deleted=true`.
+      tags: [recipes]
+      responses:
+        "204":
+          description: The recipe is deleted.
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/recipes/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: restoreRecipe
+      summary: Restore a deleted recipe
+      description: Restoring a recipe that is not deleted changes nothing, so retries are safe.
+      tags: [recipes]
+      responses:
+        "204":
+          description: The recipe is restored.
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":

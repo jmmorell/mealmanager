@@ -114,17 +114,17 @@ func (db *DB) GetRecipe(ctx context.Context, id int64) (domain.Recipe, error) {
 	return recipe, nil
 }
 
-// ListRecipes returns a page of the recipes, not deleted, whose name key
-// contains fragment, and how many match in all.
-func (db *DB) ListRecipes(ctx context.Context, fragment string, page domain.Page) ([]app.RecipeSummary, int, error) {
+// ListRecipes returns a page of the recipes, deleted or not as deleted says,
+// whose name key contains fragment, and how many match in all.
+func (db *DB) ListRecipes(ctx context.Context, fragment string, deleted bool, page domain.Page) ([]app.RecipeSummary, int, error) {
 	pattern := containing(fragment)
 	rows, err := db.queries.ListRecipes(ctx, sqlcgen.ListRecipesParams{
-		Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
+		Deleted: deleted, Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("list recipes: %w", err)
 	}
-	total, err := db.queries.CountRecipes(ctx, pattern)
+	total, err := db.queries.CountRecipes(ctx, sqlcgen.CountRecipesParams{Deleted: deleted, Pattern: pattern})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count recipes: %w", err)
 	}
@@ -133,6 +133,32 @@ func (db *DB) ListRecipes(ctx context.Context, fragment string, page domain.Page
 		items[i] = app.RecipeSummary{ID: row.ID, Name: row.Name, Servings: int(row.Servings)}
 	}
 	return items, int(total), nil
+}
+
+// DeleteRecipe marks the recipe deleted, or returns app.ErrNotFound if there
+// is no such recipe or it is already deleted.
+func (db *DB) DeleteRecipe(ctx context.Context, id int64) error {
+	rows, err := db.queries.DeleteRecipe(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete recipe %d: %w", id, err)
+	}
+	if rows == 0 {
+		return app.ErrNotFound
+	}
+	return nil
+}
+
+// RestoreRecipe unmarks the recipe as deleted, or returns app.ErrNotFound if
+// there is no such recipe.
+func (db *DB) RestoreRecipe(ctx context.Context, id int64) error {
+	rows, err := db.queries.RestoreRecipe(ctx, id)
+	if err != nil {
+		return fmt.Errorf("restore recipe %d: %w", id, err)
+	}
+	if rows == 0 {
+		return app.ErrNotFound
+	}
+	return nil
 }
 
 func writeLinesAndSteps(ctx context.Context, q *sqlcgen.Queries, id int64, in domain.Recipe) error {

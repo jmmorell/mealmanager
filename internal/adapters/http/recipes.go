@@ -32,8 +32,22 @@ func (s *server) ReplaceRecipe(ctx context.Context, req api.ReplaceRecipeRequest
 	return api.ReplaceRecipe200JSONResponse(recipeToAPI(replaced)), nil
 }
 
+func (s *server) DeleteRecipe(ctx context.Context, req api.DeleteRecipeRequestObject) (api.DeleteRecipeResponseObject, error) {
+	if err := s.service.DeleteRecipe(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return api.DeleteRecipe204Response{}, nil
+}
+
+func (s *server) RestoreRecipe(ctx context.Context, req api.RestoreRecipeRequestObject) (api.RestoreRecipeResponseObject, error) {
+	if err := s.service.RestoreRecipe(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return api.RestoreRecipe204Response{}, nil
+}
+
 func (s *server) ListRecipes(ctx context.Context, req api.ListRecipesRequestObject) (api.ListRecipesResponseObject, error) {
-	page, err := s.service.ListRecipes(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
+	page, err := s.service.ListRecipes(ctx, deref(req.Params.Name), deref(req.Params.Deleted), req.Params.Limit, req.Params.Offset)
 	if err != nil {
 		return nil, err
 	}

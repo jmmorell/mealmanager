@@ -367,3 +367,74 @@ func TestReplacingAMissingRecipeIsNotFound(t *testing.T) {
 	body := assertMatchesSpec(t, http.MethodPut, "/v1/recipes/999", res)
 	assertProblem(t, res, body, http.StatusNotFound, "not_found")
 }
+
+func TestADeletedRecipeBehavesAsIfItWereGone(t *testing.T) {
+	k := newKitchen(t)
+	ids := k.createRecipesNamed(t, "Truita", "Ou dur")
+	path := recipePath(ids["Truita"])
+
+	res := k.do(http.MethodDelete, path, testAPIKey)
+	assertMatchesSpec(t, http.MethodDelete, path, res)
+	assertStatus(t, res, http.StatusNoContent)
+
+	for _, req := range []struct{ method, document string }{
+		{http.MethodGet, ""}, {http.MethodPut, k.omelette()}, {http.MethodDelete, ""},
+	} {
+		res := k.doJSON(req.method, path, req.document)
+		body := assertMatchesSpec(t, req.method, path, res)
+		assertProblem(t, res, body, http.StatusNotFound, "not_found")
+	}
+	names, total := listedNames(t, readBody(t, k.do(http.MethodGet, "/v1/recipes", testAPIKey)))
+	if !slices.Equal(names, []string{"Ou dur"}) || total != 1 {
+		t.Errorf("listed %v (total %d), want only Ou dur", names, total)
+	}
+}
+
+func TestDeletedRecipesAreListedApart(t *testing.T) {
+	k := newKitchen(t)
+	ids := k.createRecipesNamed(t, "Truita", "Ou dur", "Ou ferrat")
+	k.do(http.MethodDelete, recipePath(ids["Truita"]), testAPIKey)
+	k.do(http.MethodDelete, recipePath(ids["Ou ferrat"]), testAPIKey)
+
+	path := "/v1/recipes?deleted=true&name=ou"
+	res := k.do(http.MethodGet, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, res)
+	names, total := listedNames(t, body)
+	if !slices.Equal(names, []string{"Ou ferrat"}) || total != 1 {
+		t.Errorf("listed %v (total %d), want only the deleted Ou ferrat", names, total)
+	}
+}
+
+func TestARestoredRecipeComesBackAsItWas(t *testing.T) {
+	k := newKitchen(t)
+	id := k.createRecipe(t, k.omelette())
+	path := recipePath(id)
+	before := readBody(t, k.do(http.MethodGet, path, testAPIKey))
+	k.do(http.MethodDelete, path, testAPIKey)
+
+	res := k.do(http.MethodPost, path+"/restore", testAPIKey)
+
+	assertMatchesSpec(t, http.MethodPost, path+"/restore", res)
+	assertStatus(t, res, http.StatusNoContent)
+	assertJSONEqual(t, readBody(t, k.do(http.MethodGet, path, testAPIKey)), string(before))
+}
+
+func TestRestoringARecipeThatIsNotDeletedChangesNothing(t *testing.T) {
+	k := newKitchen(t)
+	id := k.createRecipe(t, k.omelette())
+	path := recipePath(id)
+	before := readBody(t, k.do(http.MethodGet, path, testAPIKey))
+
+	res := k.do(http.MethodPost, path+"/restore", testAPIKey)
+
+	assertStatus(t, res, http.StatusNoContent)
+	assertJSONEqual(t, readBody(t, k.do(http.MethodGet, path, testAPIKey)), string(before))
+}
+
+func TestRestoringAMissingRecipeIsNotFound(t *testing.T) {
+	res := newTestServer(t).do(http.MethodPost, "/v1/recipes/999/restore", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/recipes/999/restore", res)
+	assertProblem(t, res, body, http.StatusNotFound, "not_found")
+}
