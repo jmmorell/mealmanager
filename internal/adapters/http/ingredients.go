@@ -23,6 +23,26 @@ func (s *server) GetIngredient(ctx context.Context, req api.GetIngredientRequest
 	return api.GetIngredient200JSONResponse(ingredientToAPI(ingredient)), nil
 }
 
+func (s *server) ListIngredients(ctx context.Context, req api.ListIngredientsRequestObject) (api.ListIngredientsResponseObject, error) {
+	page, err := s.service.ListIngredients(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.Ingredient, len(page.Items))
+	for i, ingredient := range page.Items {
+		items[i] = ingredientToAPI(ingredient)
+	}
+	return api.ListIngredients200JSONResponse{Items: items, Total: page.Total}, nil
+}
+
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
+}
+
 func ingredientFromInput(in api.IngredientInput) domain.Ingredient {
 	out := domain.Ingredient{
 		Name:        in.Name,

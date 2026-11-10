@@ -3,6 +3,8 @@ package httpadapter_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/jmmorell/mealmanager/internal/adapters/http/api"
@@ -137,4 +139,98 @@ func (s *testServer) createIngredient(t *testing.T, document string) int64 {
 	var created api.Ingredient
 	decode(t, body, &created)
 	return created.Id
+}
+
+func (s *testServer) createIngredientsNamed(t *testing.T, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		s.createIngredient(t, `{"name": "`+name+`", "allergens": [], "animal_sources": []}`)
+	}
+}
+
+// listedNames returns the names in a list response and its total.
+func listedNames(t *testing.T, body []byte) ([]string, int) {
+	t.Helper()
+	var list struct {
+		Items []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+		Total int `json:"total"`
+	}
+	decode(t, body, &list)
+	names := []string{}
+	for _, item := range list.Items {
+		names = append(names, item.Name)
+	}
+	return names, list.Total
+}
+
+func TestIngredientsAreListedByNameWithTheirTotal(t *testing.T) {
+	server := newTestServer(t)
+	server.createIngredientsNamed(t, "Ou", "all", "Ceba", "Àpit")
+
+	res := server.do(http.MethodGet, "/v1/ingredients", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, "/v1/ingredients", res)
+	assertStatus(t, res, http.StatusOK)
+	names, total := listedNames(t, body)
+	if want := []string{"all", "Àpit", "Ceba", "Ou"}; !slices.Equal(names, want) || total != 4 {
+		t.Errorf("listed %v (total %d), want %v (total 4)", names, total, want)
+	}
+}
+
+func TestIngredientsAreSearchedByAFragmentOfTheNameIgnoringCaseAndAccents(t *testing.T) {
+	server := newTestServer(t)
+	server.createIngredientsNamed(t, "Ceba", "Ceba tendra", "All", "Cébé")
+
+	path := "/v1/ingredients?name=" + url.QueryEscape("CEB")
+	res := server.do(http.MethodGet, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, res)
+	names, total := listedNames(t, body)
+	if want := []string{"Ceba", "Ceba tendra", "Cébé"}; !slices.Equal(names, want) || total != 3 {
+		t.Errorf("listed %v (total %d), want %v (total 3)", names, total, want)
+	}
+}
+
+func TestSearchWildcardsMatchOnlyThemselves(t *testing.T) {
+	server := newTestServer(t)
+	server.createIngredientsNamed(t, "Ceba", "Sucre 100%")
+
+	for fragment, want := range map[string][]string{"%": {"Sucre 100%"}, "_": {}} {
+		path := "/v1/ingredients?name=" + url.QueryEscape(fragment)
+		body := assertMatchesSpec(t, http.MethodGet, path, server.do(http.MethodGet, path, testAPIKey))
+		if names, _ := listedNames(t, body); !slices.Equal(names, want) {
+			t.Errorf("name=%s listed %v, want %v", fragment, names, want)
+		}
+	}
+}
+
+func TestIngredientsArePagedWhileTheTotalCountsEveryMatch(t *testing.T) {
+	server := newTestServer(t)
+	server.createIngredientsNamed(t, "A", "B", "C", "D", "E")
+
+	path := "/v1/ingredients?limit=2&offset=1"
+	res := server.do(http.MethodGet, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, res)
+	names, total := listedNames(t, body)
+	if want := []string{"B", "C"}; !slices.Equal(names, want) || total != 5 {
+		t.Errorf("listed %v (total %d), want %v (total 5)", names, total, want)
+	}
+}
+
+func TestListingRejectsAPageOutOfBounds(t *testing.T) {
+	for query, field := range map[string]string{
+		"limit=0": "limit", "limit=201": "limit", "offset=-1": "offset", "limit=x": "limit",
+	} {
+		t.Run(query, func(t *testing.T) {
+			path := "/v1/ingredients?" + query
+			res := newTestServer(t).do(http.MethodGet, path, testAPIKey)
+
+			body := assertMatchesSpec(t, http.MethodGet, "/v1/ingredients", res)
+			assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+			assertInvalidFields(t, body, field)
+		})
+	}
 }

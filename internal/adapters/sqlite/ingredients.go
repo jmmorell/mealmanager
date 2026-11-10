@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jmmorell/mealmanager/internal/adapters/sqlite/sqlcgen"
 	"github.com/jmmorell/mealmanager/internal/app"
@@ -49,6 +50,36 @@ func (db *DB) GetIngredientByNameKey(ctx context.Context, key string) (domain.In
 		return domain.Ingredient{}, fmt.Errorf("get ingredient by name: %w", err)
 	}
 	return ingredientFrom(row)
+}
+
+// ListIngredients returns a page of the ingredients whose name key contains
+// fragment, and how many match in all.
+func (db *DB) ListIngredients(ctx context.Context, fragment string, page domain.Page) ([]domain.Ingredient, int, error) {
+	pattern := containing(fragment)
+	rows, err := db.queries.ListIngredients(ctx, sqlcgen.ListIngredientsParams{
+		Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list ingredients: %w", err)
+	}
+	total, err := db.queries.CountIngredients(ctx, pattern)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count ingredients: %w", err)
+	}
+	items := make([]domain.Ingredient, len(rows))
+	for i, row := range rows {
+		if items[i], err = ingredientFrom(row); err != nil {
+			return nil, 0, err
+		}
+	}
+	return items, int(total), nil
+}
+
+// containing returns a LIKE pattern, escaped with a backslash, that matches
+// any text containing fragment.
+func containing(fragment string) string {
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(fragment)
+	return "%" + escaped + "%"
 }
 
 func ingredientParams(in domain.Ingredient) (sqlcgen.CreateIngredientParams, error) {

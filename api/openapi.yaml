@@ -68,6 +68,28 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
   /v1/ingredients:
+    get:
+      operationId: listIngredients
+      summary: List or search ingredients
+      description: Sorted by name, ignoring case and accents.
+      tags: [ingredients]
+      parameters:
+        - $ref: "#/components/parameters/Name"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: A page of ingredients.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       operationId: createIngredient
       summary: Add an ingredient to the catalogue
@@ -117,6 +139,29 @@ paths:
           $ref: "#/components/responses/InternalError"
 components:
   parameters:
+    Name:
+      name: name
+      in: query
+      description: Only names containing this fragment, ignoring case and accents.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      description: The page size.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      description: How many matches to skip.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
     Id:
       name: id
       in: path
@@ -326,6 +371,18 @@ components:
         piece_weight_g:
           type: number
           format: double
+    IngredientList:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ingredient"
+        total:
+          type: integer
+          description: How many ingredients match, across all pages.
     Problem:
       type: object
       description: An RFC 9457 problem document.

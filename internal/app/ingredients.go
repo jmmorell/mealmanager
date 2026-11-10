@@ -16,6 +16,16 @@ type IngredientStore interface {
 	// GetIngredientByNameKey returns ErrNotFound if no ingredient has a name
 	// with this domain.NameKey.
 	GetIngredientByNameKey(ctx context.Context, key string) (domain.Ingredient, error)
+	// ListIngredients returns a page of the ingredients whose name key contains
+	// fragment, sorted by name key, and how many match in all.
+	ListIngredients(ctx context.Context, fragment string, page domain.Page) ([]domain.Ingredient, int, error)
+}
+
+// IngredientPage is a page of a list of ingredients.
+type IngredientPage struct {
+	Items []domain.Ingredient
+	// Total counts the matches across all pages.
+	Total int
 }
 
 // NameTakenError means another ingredient already has the name, ignoring case
@@ -68,4 +78,18 @@ func (s *Service) checkNameFree(ctx context.Context, name string, self int64) er
 		return &NameTakenError{Existing: existing}
 	}
 	return nil
+}
+
+// ListIngredients returns a page of the ingredients whose name contains name,
+// ignoring case and accents. A nil limit or offset takes its default.
+func (s *Service) ListIngredients(ctx context.Context, name string, limit, offset *int) (IngredientPage, error) {
+	page, err := domain.NewPage(limit, offset)
+	if err != nil {
+		return IngredientPage{}, fmt.Errorf("list ingredients: %w", err)
+	}
+	items, total, err := s.db.ListIngredients(ctx, domain.NameKey(name), page)
+	if err != nil {
+		return IngredientPage{}, fmt.Errorf("list ingredients: %w", err)
+	}
+	return IngredientPage{Items: items, Total: total}, nil
 }

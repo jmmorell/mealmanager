@@ -10,6 +10,18 @@ import (
 	"database/sql"
 )
 
+const countIngredients = `-- name: CountIngredients :one
+SELECT count(*) FROM ingredients
+WHERE name_key LIKE ?1 ESCAPE '\'
+`
+
+func (q *Queries) CountIngredients(ctx context.Context, pattern string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countIngredients, pattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createIngredient = `-- name: CreateIngredient :one
 INSERT INTO ingredients (
     name, name_key, allergens, animal_sources,
@@ -106,4 +118,56 @@ func (q *Queries) GetIngredientByNameKey(ctx context.Context, nameKey string) (I
 		&i.PieceWeightG,
 	)
 	return i, err
+}
+
+const listIngredients = `-- name: ListIngredients :many
+SELECT id, name, name_key, allergens, animal_sources, energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt, density_g_per_ml, piece_weight_g FROM ingredients
+WHERE name_key LIKE ?1 ESCAPE '\'
+ORDER BY name_key, id
+LIMIT ?3 OFFSET ?2
+`
+
+type ListIngredientsParams struct {
+	Pattern   string
+	RowOffset int64
+	RowLimit  int64
+}
+
+// pattern is a LIKE pattern over name_key that escapes with a backslash.
+func (q *Queries) ListIngredients(ctx context.Context, arg ListIngredientsParams) ([]Ingredient, error) {
+	rows, err := q.db.QueryContext(ctx, listIngredients, arg.Pattern, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Ingredient
+	for rows.Next() {
+		var i Ingredient
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.NameKey,
+			&i.Allergens,
+			&i.AnimalSources,
+			&i.EnergyKcal,
+			&i.Fat,
+			&i.Saturates,
+			&i.Carbohydrate,
+			&i.Sugars,
+			&i.Protein,
+			&i.Salt,
+			&i.DensityGPerMl,
+			&i.PieceWeightG,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
