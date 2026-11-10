@@ -23,6 +23,14 @@ func (s *server) GetIngredient(ctx context.Context, req api.GetIngredientRequest
 	return api.GetIngredient200JSONResponse(ingredientToAPI(ingredient)), nil
 }
 
+func (s *server) ReplaceIngredient(ctx context.Context, req api.ReplaceIngredientRequestObject) (api.ReplaceIngredientResponseObject, error) {
+	replaced, err := s.service.ReplaceIngredient(ctx, req.Id, ingredientFromInput(*req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return api.ReplaceIngredient200JSONResponse(ingredientToAPI(replaced)), nil
+}
+
 func (s *server) ListIngredients(ctx context.Context, req api.ListIngredientsRequestObject) (api.ListIngredientsResponseObject, error) {
 	page, err := s.service.ListIngredients(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
 	if err != nil {

@@ -296,6 +296,9 @@ type ListIngredientsParams struct {
 // CreateIngredientJSONRequestBody defines body for CreateIngredient for application/json ContentType.
 type CreateIngredientJSONRequestBody = IngredientInput
 
+// ReplaceIngredientJSONRequestBody defines body for ReplaceIngredient for application/json ContentType.
+type ReplaceIngredientJSONRequestBody = IngredientInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealth Check that the service can reach its database
@@ -313,6 +316,9 @@ type ServerInterface interface {
 	// GetIngredient Get an ingredient
 	// (GET /v1/ingredients/{id})
 	GetIngredient(w http.ResponseWriter, r *http.Request, id Id)
+	// ReplaceIngredient Replace an ingredient's description
+	// (PUT /v1/ingredients/{id})
+	ReplaceIngredient(w http.ResponseWriter, r *http.Request, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -451,6 +457,32 @@ func (siw *ServerInterfaceWrapper) GetIngredient(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ReplaceIngredient operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceIngredient(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceIngredient(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -576,6 +608,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ingredients", wrapper.ListIngredients)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ingredients", wrapper.CreateIngredient)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ingredients/{id}", wrapper.GetIngredient)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ingredients/{id}", wrapper.ReplaceIngredient)
 
 	return m
 }
@@ -959,6 +992,112 @@ func (response GetIngredient500ApplicationProblemPlusJSONResponse) VisitGetIngre
 	return err
 }
 
+type ReplaceIngredientRequestObject struct {
+	Id   Id `json:"id"`
+	Body *ReplaceIngredientJSONRequestBody
+}
+
+type ReplaceIngredientResponseObject interface {
+	VisitReplaceIngredientResponse(w http.ResponseWriter) error
+}
+
+type ReplaceIngredient200JSONResponse Ingredient
+
+func (response ReplaceIngredient200JSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient400ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient401ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient404ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient409ApplicationProblemPlusJSONResponse struct {
+	IngredientNameTakenApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient409ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient500ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Check that the service can reach its database
@@ -976,6 +1115,9 @@ type StrictServerInterface interface {
 	// GetIngredient Get an ingredient
 	// (GET /v1/ingredients/{id})
 	GetIngredient(ctx context.Context, request GetIngredientRequestObject) (GetIngredientResponseObject, error)
+	// ReplaceIngredient Replace an ingredient's description
+	// (PUT /v1/ingredients/{id})
+	ReplaceIngredient(ctx context.Context, request ReplaceIngredientRequestObject) (ReplaceIngredientResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -1148,61 +1290,95 @@ func (sh *strictHandler) GetIngredient(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// ReplaceIngredient operation middleware
+func (sh *strictHandler) ReplaceIngredient(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ReplaceIngredientRequestObject
+
+	request.Id = id
+
+	var body ReplaceIngredientJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceIngredient(ctx, request.(ReplaceIngredientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceIngredient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceIngredientResponseObject); ok {
+		if err := validResponse.VisitReplaceIngredientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

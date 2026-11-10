@@ -27,6 +27,27 @@ func (db *DB) CreateIngredient(ctx context.Context, in domain.Ingredient) (domai
 	return in, nil
 }
 
+// ReplaceIngredient stores in under in.ID, or returns app.ErrNotFound.
+func (db *DB) ReplaceIngredient(ctx context.Context, in domain.Ingredient) error {
+	p, err := ingredientParams(in)
+	if err != nil {
+		return err
+	}
+	rows, err := db.queries.UpdateIngredient(ctx, sqlcgen.UpdateIngredientParams{
+		ID: in.ID, Name: p.Name, NameKey: p.NameKey, Allergens: p.Allergens, AnimalSources: p.AnimalSources,
+		EnergyKcal: p.EnergyKcal, Fat: p.Fat, Saturates: p.Saturates, Carbohydrate: p.Carbohydrate,
+		Sugars: p.Sugars, Protein: p.Protein, Salt: p.Salt,
+		DensityGPerMl: p.DensityGPerMl, PieceWeightG: p.PieceWeightG,
+	})
+	if err != nil {
+		return fmt.Errorf("replace ingredient %d: %w", in.ID, err)
+	}
+	if rows == 0 {
+		return app.ErrNotFound
+	}
+	return nil
+}
+
 // GetIngredient returns the ingredient with id, or app.ErrNotFound.
 func (db *DB) GetIngredient(ctx context.Context, id int64) (domain.Ingredient, error) {
 	row, err := db.queries.GetIngredient(ctx, id)

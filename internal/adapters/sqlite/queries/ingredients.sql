@@ -22,3 +22,10 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- name: CountIngredients :one
 SELECT count(*) FROM ingredients
 WHERE name_key LIKE sqlc.arg(pattern) ESCAPE '\';
+
+-- name: UpdateIngredient :execrows
+UPDATE ingredients SET
+    name = ?, name_key = ?, allergens = ?, animal_sources = ?,
+    energy_kcal = ?, fat = ?, saturates = ?, carbohydrate = ?, sugars = ?, protein = ?, salt = ?,
+    density_g_per_ml = ?, piece_weight_g = ?
+WHERE id = ?;

@@ -171,3 +171,51 @@ func (q *Queries) ListIngredients(ctx context.Context, arg ListIngredientsParams
 	}
 	return items, nil
 }
+
+const updateIngredient = `-- name: UpdateIngredient :execrows
+UPDATE ingredients SET
+    name = ?, name_key = ?, allergens = ?, animal_sources = ?,
+    energy_kcal = ?, fat = ?, saturates = ?, carbohydrate = ?, sugars = ?, protein = ?, salt = ?,
+    density_g_per_ml = ?, piece_weight_g = ?
+WHERE id = ?
+`
+
+type UpdateIngredientParams struct {
+	Name          string
+	NameKey       string
+	Allergens     string
+	AnimalSources string
+	EnergyKcal    sql.NullFloat64
+	Fat           sql.NullFloat64
+	Saturates     sql.NullFloat64
+	Carbohydrate  sql.NullFloat64
+	Sugars        sql.NullFloat64
+	Protein       sql.NullFloat64
+	Salt          sql.NullFloat64
+	DensityGPerMl sql.NullFloat64
+	PieceWeightG  sql.NullFloat64
+	ID            int64
+}
+
+func (q *Queries) UpdateIngredient(ctx context.Context, arg UpdateIngredientParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateIngredient,
+		arg.Name,
+		arg.NameKey,
+		arg.Allergens,
+		arg.AnimalSources,
+		arg.EnergyKcal,
+		arg.Fat,
+		arg.Saturates,
+		arg.Carbohydrate,
+		arg.Sugars,
+		arg.Protein,
+		arg.Salt,
+		arg.DensityGPerMl,
+		arg.PieceWeightG,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

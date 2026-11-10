@@ -11,6 +11,8 @@ import (
 // IngredientStore is the port for storing the ingredient catalogue.
 type IngredientStore interface {
 	CreateIngredient(ctx context.Context, in domain.Ingredient) (domain.Ingredient, error)
+	// ReplaceIngredient stores in under in.ID, or returns ErrNotFound.
+	ReplaceIngredient(ctx context.Context, in domain.Ingredient) error
 	// GetIngredient returns ErrNotFound if there is no ingredient with id.
 	GetIngredient(ctx context.Context, id int64) (domain.Ingredient, error)
 	// GetIngredientByNameKey returns ErrNotFound if no ingredient has a name
@@ -54,6 +56,23 @@ func (s *Service) CreateIngredient(ctx context.Context, in domain.Ingredient) (d
 		return domain.Ingredient{}, fmt.Errorf("create ingredient: %w", err)
 	}
 	return created, nil
+}
+
+// ReplaceIngredient replaces the description of the ingredient with id. It
+// fails like CreateIngredient, or with ErrNotFound.
+func (s *Service) ReplaceIngredient(ctx context.Context, id int64, in domain.Ingredient) (domain.Ingredient, error) {
+	ingredient, err := domain.NewIngredient(in)
+	if err != nil {
+		return domain.Ingredient{}, fmt.Errorf("replace ingredient %d: %w", id, err)
+	}
+	if err := s.checkNameFree(ctx, ingredient.Name, id); err != nil {
+		return domain.Ingredient{}, fmt.Errorf("replace ingredient %d: %w", id, err)
+	}
+	ingredient.ID = id
+	if err := s.db.ReplaceIngredient(ctx, ingredient); err != nil {
+		return domain.Ingredient{}, fmt.Errorf("replace ingredient %d: %w", id, err)
+	}
+	return ingredient, nil
 }
 
 // GetIngredient returns the ingredient with id, or ErrNotFound.

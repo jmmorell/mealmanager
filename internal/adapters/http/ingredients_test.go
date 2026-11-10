@@ -234,3 +234,49 @@ func TestListingRejectsAPageOutOfBounds(t *testing.T) {
 		})
 	}
 }
+
+func TestReplacingAnIngredientStoresTheNewDescription(t *testing.T) {
+	server := newTestServer(t)
+	id := server.createIngredient(t, flour)
+	path := ingredientPath(id)
+	replacement := `{"name": "farina de blat", "allergens": ["cereals_containing_gluten"], "animal_sources": [], "piece_weight_g": 500}`
+
+	res := server.doJSON(http.MethodPut, path, replacement)
+
+	body := assertMatchesSpec(t, http.MethodPut, path, res)
+	assertStatus(t, res, http.StatusOK)
+	want := `{"id": ` + itoa(id) + `, "name": "farina de blat", "allergens": ["cereals_containing_gluten"], "animal_sources": [], "piece_weight_g": 500}`
+	assertJSONEqual(t, body, want)
+	assertJSONEqual(t, readBody(t, server.do(http.MethodGet, path, testAPIKey)), want)
+}
+
+func TestRenamingAnIngredientToATakenNameIsAConflict(t *testing.T) {
+	server := newTestServer(t)
+	server.createIngredientsNamed(t, "Ceba")
+	id := server.createIngredient(t, `{"name": "All", "allergens": [], "animal_sources": []}`)
+	path := ingredientPath(id)
+
+	res := server.doJSON(http.MethodPut, path, `{"name": "CEBA", "allergens": [], "animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPut, path, res)
+	assertProblem(t, res, body, http.StatusConflict, "ingredient_name_taken")
+}
+
+func TestReplacingAnIngredientChecksItLikeCreatingOne(t *testing.T) {
+	server := newTestServer(t)
+	id := server.createIngredient(t, flour)
+	path := ingredientPath(id)
+
+	res := server.doJSON(http.MethodPut, path, `{"name": "", "allergens": [], "animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPut, path, res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "name")
+}
+
+func TestReplacingAMissingIngredientIsNotFound(t *testing.T) {
+	res := newTestServer(t).doJSON(http.MethodPut, "/v1/ingredients/999", `{"name": "Ceba", "allergens": [], "animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPut, "/v1/ingredients/999", res)
+	assertProblem(t, res, body, http.StatusNotFound, "not_found")
+}
