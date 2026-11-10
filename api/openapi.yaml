@@ -1,0 +1,188 @@
+openapi: 3.0.3
+info:
+  title: Meal Manager API
+  version: 0.1.0
+  description: |
+    REST API for managing recipes, diets and meal plans.
+
+    Every operation requires a bearer API key unless it declares otherwise.
+    Every error response is an RFC 9457 problem document: branch on its stable
+    `code` field, and read `errors` to correct an invalid request. Besides the
+    codes each operation documents, any request can receive:
+
+    - `not_found` (404): no operation matches the path.
+    - `method_not_allowed` (405): the path exists; the `Allow` header lists its methods.
+
+    Operations with inputs also document `invalid_request` (400).
+
+    Every response carries an `X-Request-ID` header. Quote it when reporting a failure.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: service
+    description: Operational information about the running service.
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Check that the service can reach its database
+      description: Public, so that it can be probed without an API key.
+      tags: [service]
+      security: []
+      responses:
+        "200":
+          description: The service is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/info:
+    get:
+      operationId: getInfo
+      summary: Get the service name and version
+      description: Use it to check that an API key is valid.
+      tags: [service]
+      responses:
+        "200":
+          description: The service identity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Info"
+              example:
+                name: mealmanager
+                version: 0.1.0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: The API key configured on the server.
+  responses:
+    InvalidRequest:
+      description: The request is invalid. Read `errors` to correct it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_request
+            detail: The request is invalid.
+            errors:
+              - field: name
+                message: must not be empty
+    Unauthorized:
+      description: The API key is missing or invalid.
+      headers:
+        WWW-Authenticate:
+          description: The authentication scheme to use.
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            code: unauthorized
+            detail: Send a valid API key in the Authorization header as a bearer token.
+    ServiceUnavailable:
+      description: A dependency of the service is unavailable. Retry later.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: database_unavailable
+            detail: The database cannot be reached.
+    InternalError:
+      description: The service failed unexpectedly. Quote the X-Request-ID response header when reporting it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            code: internal_error
+            detail: The service failed unexpectedly.
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+          description: Always `ok`; an unhealthy service answers with a problem document instead.
+    Info:
+      type: object
+      additionalProperties: false
+      required: [name, version]
+      properties:
+        name:
+          type: string
+          description: The service name.
+        version:
+          type: string
+          description: The tag or commit it was built from, or `dev` when built without that information.
+    Problem:
+      type: object
+      description: An RFC 9457 problem document.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          description: A URI identifying the problem type; `about:blank` when `title` is the HTTP status phrase.
+        title:
+          type: string
+          description: A short summary of the problem type.
+        status:
+          type: integer
+          description: The HTTP status code.
+        detail:
+          type: string
+          description: An explanation of this occurrence.
+        code:
+          type: string
+          description: A stable, machine-readable error code. Branch on this rather than on `title` or `detail`.
+        errors:
+          type: array
+          description: The invalid fields, when the request failed validation.
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: The path of the invalid field.
+        message:
+          type: string
+          description: Why the value is invalid.

@@ -1,3 +1,32 @@
+# Meal Manager
+
+REST API for managing recipes, diets and meal plans. A personal project in Go.
+
+Write everything in the repo in English, apart from the Catalan translations in `GLOSSARY.md`, and talk to the user in Catalan.
+
+## Commands
+
+`make check` is the definition of done: it runs what CI runs, and it must pass before you finish a task. `make help` lists the other targets.
+
+On a new clone, run `make hooks`, and ask the user to copy `.env.example` to `.env`, a file agents have no access to. The Claude Code hooks need `jq`.
+
+## Making changes
+
+- **Test first:** write a failing test at a seam, watch it go red, then write only enough code to make it green. `docs/architecture.md` lists the seams.
+- **API changes:** edit `api/openapi.yaml`, run `make generate`, then implement the generated interface.
+- **Database changes:** add a migration with `make migration name=...`, edit the SQL in `internal/adapters/sqlite/queries`, then run `make generate`.
+- **Generated code:** change its source and regenerate. It lives in `internal/adapters/http/api` and `internal/adapters/sqlite/sqlcgen`, and it is committed.
+
+## Git
+
+Work on one branch per task, created from `main`, with Conventional Commits. Commit freely; the user authorizes each push, PR and merge. After a PR is merged, run `make prune-branches`.
+
+## Read when relevant
+
+- `docs/architecture.md`: before adding a package, a port, an operation or a test.
+- `GLOSSARY.md`: before naming a domain concept.
+- `docs/adr/`: before changing or questioning a technology or design choice, or adding something it defers.
+
 ## Agent skills
 
 ### Issue tracker

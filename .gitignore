@@ -1,0 +1,11 @@
+# Secrets and local configuration
+.env
+.claude/settings.local.json
+
+# Local data
+*.db
+*.db-shm
+*.db-wal
+
+# Build output
+/bin/
