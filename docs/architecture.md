@@ -41,7 +41,7 @@ Operations require the API key by default, and the authenticator reads this from
 
 Errors are RFC 9457 problems with a stable `code`; see [ADR 0005](adr/0005-problem-details.md).
 
-The first operation with inputs must also make `writeInvalidRequest` fill the problem's `errors`, test first. No operation can reach it yet.
+Handlers return use-case errors unchanged, and `writeError` in `adapters/http` is the one place that maps them to problems. Input validation lives in `domain` and reports every invalid field, by its path in the request document, as a `*domain.ValidationError`.
 
 ## Test seams
 

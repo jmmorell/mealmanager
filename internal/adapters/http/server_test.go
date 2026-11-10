@@ -213,7 +213,9 @@ func TestWrongMethodReturnsAProblemListingAllowedMethods(t *testing.T) {
 	}
 }
 
-type panickingDatabase struct{}
+// panickingDatabase panics on Ping; it embeds the port so that the other
+// operations exist, and would fail loudly if called.
+type panickingDatabase struct{ app.Database }
 
 func (panickingDatabase) Ping(context.Context) error { panic("boom") }
 

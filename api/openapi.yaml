@@ -24,6 +24,8 @@ security:
 tags:
   - name: service
     description: Operational information about the running service.
+  - name: ingredients
+    description: The shared catalogue of ingredients that recipes refer to.
 paths:
   /healthz:
     get:
@@ -65,7 +67,62 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
+  /v1/ingredients:
+    post:
+      operationId: createIngredient
+      summary: Add an ingredient to the catalogue
+      tags: [ingredients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngredientInput"
+      responses:
+        "201":
+          description: The stored ingredient.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/ingredients/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getIngredient
+      summary: Get an ingredient
+      tags: [ingredients]
+      responses:
+        "200":
+          description: The ingredient.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: The resource identifier.
+      schema:
+        type: integer
+        format: int64
   securitySchemes:
     bearerAuth:
       type: http
@@ -87,6 +144,18 @@ components:
             errors:
               - field: name
                 message: must not be empty
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: not_found
+            detail: The resource does not exist.
     Unauthorized:
       description: The API key is missing or invalid.
       headers:
@@ -150,6 +219,103 @@ components:
         version:
           type: string
           description: The tag or commit it was built from, or `dev` when built without that information.
+    Allergen:
+      type: string
+      description: One of the 14 allergens that EU law requires food to declare.
+      enum:
+        - cereals_containing_gluten
+        - crustaceans
+        - eggs
+        - fish
+        - peanuts
+        - soybeans
+        - milk
+        - nuts
+        - celery
+        - mustard
+        - sesame
+        - sulphites
+        - lupin
+        - molluscs
+    AnimalSource:
+      type: string
+      description: A kind of animal product an ingredient contains.
+      enum: [meat, fish, shellfish, dairy, egg, honey]
+    NutritionFacts:
+      type: object
+      additionalProperties: false
+      description: The EU nutrition label values per 100 g. Energy is in kcal, the rest in grams.
+      required: [energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt]
+      properties:
+        energy_kcal: {type: number, format: double, minimum: 0}
+        fat: {type: number, format: double, minimum: 0}
+        saturates: {type: number, format: double, minimum: 0}
+        carbohydrate: {type: number, format: double, minimum: 0}
+        sugars: {type: number, format: double, minimum: 0}
+        protein: {type: number, format: double, minimum: 0}
+        salt: {type: number, format: double, minimum: 0}
+    IngredientInput:
+      type: object
+      description: |
+        An ingredient as a client sends it. `allergens` and `animal_sources` are
+        sets: send `[]` for none, which for `animal_sources` means plant-based.
+      required: [name, allergens, animal_sources]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Unique in the catalogue, ignoring case and accents.
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        animal_sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnimalSource"
+        nutrition:
+          $ref: "#/components/schemas/NutritionFacts"
+        density_g_per_ml:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          description: Converts volumes to grams. Without it, recipes assume 1 g/ml.
+        piece_weight_g:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          description: The weight of one piece. Without it, recipes cannot count lines measured in pieces.
+    Ingredient:
+      type: object
+      additionalProperties: false
+      required: [id, name, allergens, animal_sources]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        allergens:
+          type: array
+          description: In the order of the EU list, without repeats.
+          items:
+            $ref: "#/components/schemas/Allergen"
+        animal_sources:
+          type: array
+          description: Empty when the ingredient is plant-based.
+          items:
+            $ref: "#/components/schemas/AnimalSource"
+        nutrition:
+          $ref: "#/components/schemas/NutritionFacts"
+        density_g_per_ml:
+          type: number
+          format: double
+        piece_weight_g:
+          type: number
+          format: double
     Problem:
       type: object
       description: An RFC 9457 problem document.

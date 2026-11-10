@@ -2,9 +2,12 @@ package httpadapter
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/jmmorell/mealmanager/internal/adapters/http/api"
+	"github.com/jmmorell/mealmanager/internal/app"
+	"github.com/jmmorell/mealmanager/internal/domain"
 )
 
 func newProblem(status int, code, detail string) api.Problem {
@@ -20,18 +23,56 @@ func newProblem(status int, code, detail string) api.Problem {
 // writeProblem sends an error from outside the generated handlers, where the
 // strict response types are unavailable.
 func writeProblem(w http.ResponseWriter, status int, code, detail string) {
+	sendProblem(w, newProblem(status, code, detail))
+}
+
+func sendProblem(w http.ResponseWriter, problem api.Problem) {
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(status)
+	w.WriteHeader(problem.Status)
 	// The status is already sent, so an encoding failure cannot be reported.
-	_ = json.NewEncoder(w).Encode(newProblem(status, code, detail))
+	_ = json.NewEncoder(w).Encode(problem)
+}
+
+// writeError answers an error a handler returned. Handlers return use-case
+// errors as they are, and this is the one place that turns them into problems.
+func writeError(w http.ResponseWriter, r *http.Request, err error) {
+	var invalid *domain.ValidationError
+	switch {
+	case errors.As(err, &invalid):
+		sendProblem(w, invalidProblem("The request is invalid. Read errors to correct it.", invalid.Fields))
+	case errors.Is(err, app.ErrNotFound):
+		writeProblem(w, http.StatusNotFound, "not_found", "The resource does not exist.")
+	default:
+		loggerFrom(r.Context()).ErrorContext(r.Context(), "handler failed", "error", err)
+		writeInternalError(w)
+	}
+}
+
+func invalidProblem(detail string, fields []domain.FieldError) api.Problem {
+	problem := newProblem(http.StatusBadRequest, "invalid_request", detail)
+	errs := make([]api.FieldError, len(fields))
+	for i, f := range fields {
+		errs[i] = api.FieldError{Field: f.Field, Message: f.Message}
+	}
+	problem.Errors = &errs
+	return problem
 }
 
 func writeInternalError(w http.ResponseWriter) {
 	writeProblem(w, http.StatusInternalServerError, "internal_error", "The service failed unexpectedly.")
 }
 
-// writeInvalidRequest answers a request the generated code could not decode. No
-// operation has inputs yet: the first one must also fill the problem's `errors`.
+// writeInvalidRequest answers a request the generated code could not decode:
+// a malformed parameter is reported on that parameter, anything else on the body.
 func writeInvalidRequest(w http.ResponseWriter, _ *http.Request, err error) {
-	writeProblem(w, http.StatusBadRequest, "invalid_request", err.Error())
+	field := "body"
+	var badFormat *api.InvalidParamFormatError
+	var missing *api.RequiredParamError
+	switch {
+	case errors.As(err, &badFormat):
+		field = badFormat.ParamName
+	case errors.As(err, &missing):
+		field = missing.ParamName
+	}
+	sendProblem(w, invalidProblem("The request cannot be decoded.", []domain.FieldError{{Field: field, Message: err.Error()}}))
 }

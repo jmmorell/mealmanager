@@ -3,12 +3,17 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
-// Database is the port for checking the persistence layer.
+// ErrNotFound means a resource does not exist. Ports return it as is.
+var ErrNotFound = errors.New("not found")
+
+// Database is the port for the persistence layer.
 type Database interface {
 	Ping(ctx context.Context) error
+	IngredientStore
 }
 
 // Info identifies the running service.

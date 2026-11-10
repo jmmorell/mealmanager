@@ -3,3 +3,23 @@
 //   sqlc v1.31.1
 
 package sqlcgen
+
+import (
+	"database/sql"
+)
+
+type Ingredient struct {
+	ID            int64
+	Name          string
+	Allergens     string
+	AnimalSources string
+	EnergyKcal    sql.NullFloat64
+	Fat           sql.NullFloat64
+	Saturates     sql.NullFloat64
+	Carbohydrate  sql.NullFloat64
+	Sugars        sql.NullFloat64
+	Protein       sql.NullFloat64
+	Salt          sql.NullFloat64
+	DensityGPerMl sql.NullFloat64
+	PieceWeightG  sql.NullFloat64
+}
