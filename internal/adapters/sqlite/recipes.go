@@ -36,6 +36,40 @@ func (db *DB) CreateRecipe(ctx context.Context, in domain.Recipe) (int64, error)
 	return id, nil
 }
 
+// ReplaceRecipe stores in under in.ID, replacing its lines and steps, or
+// returns app.ErrNotFound if there is no such recipe or it is deleted.
+func (db *DB) ReplaceRecipe(ctx context.Context, in domain.Recipe) error {
+	err := db.inTx(ctx, func(q *sqlcgen.Queries) error {
+		rows, err := q.UpdateRecipe(ctx, sqlcgen.UpdateRecipeParams{
+			ID:          in.ID,
+			Name:        in.Name,
+			NameKey:     domain.NameKey(in.Name),
+			Description: nullString(in.Description),
+			Servings:    int64(in.Servings),
+			PrepMinutes: nullInt(in.PrepMinutes),
+			CookMinutes: nullInt(in.CookMinutes),
+			Source:      nullString(in.Source),
+		})
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return app.ErrNotFound
+		}
+		if err := q.DeleteRecipeLines(ctx, in.ID); err != nil {
+			return err
+		}
+		if err := q.DeleteRecipeSteps(ctx, in.ID); err != nil {
+			return err
+		}
+		return writeLinesAndSteps(ctx, q, in.ID, in)
+	})
+	if err != nil {
+		return fmt.Errorf("replace recipe %d: %w", in.ID, err)
+	}
+	return nil
+}
+
 // GetRecipe returns the recipe with id, or app.ErrNotFound if there is none or
 // it is deleted.
 func (db *DB) GetRecipe(ctx context.Context, id int64) (domain.Recipe, error) {

@@ -24,6 +24,14 @@ func (s *server) GetRecipe(ctx context.Context, req api.GetRecipeRequestObject) 
 	return api.GetRecipe200JSONResponse(recipeToAPI(recipe)), nil
 }
 
+func (s *server) ReplaceRecipe(ctx context.Context, req api.ReplaceRecipeRequestObject) (api.ReplaceRecipeResponseObject, error) {
+	replaced, err := s.service.ReplaceRecipe(ctx, req.Id, recipeFromInput(*req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return api.ReplaceRecipe200JSONResponse(recipeToAPI(replaced)), nil
+}
+
 func (s *server) ListRecipes(ctx context.Context, req api.ListRecipesRequestObject) (api.ListRecipesResponseObject, error) {
 	page, err := s.service.ListRecipes(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
 	if err != nil {

@@ -12,6 +12,9 @@ import (
 type RecipeStore interface {
 	// CreateRecipe stores a new recipe and returns its id.
 	CreateRecipe(ctx context.Context, in domain.Recipe) (int64, error)
+	// ReplaceRecipe stores in, with its lines and steps, under in.ID. It returns
+	// ErrNotFound if there is no recipe with that id, or it is deleted.
+	ReplaceRecipe(ctx context.Context, in domain.Recipe) error
 	// GetRecipe returns ErrNotFound if there is no recipe with id, or it is deleted.
 	GetRecipe(ctx context.Context, id int64) (domain.Recipe, error)
 	// ListRecipes returns a page of the recipes, not deleted, whose name key
@@ -77,6 +80,20 @@ func (s *Service) CreateRecipe(ctx context.Context, in domain.Recipe) (RecipeDet
 	}
 	if recipe.ID, err = s.db.CreateRecipe(ctx, recipe); err != nil {
 		return RecipeDetail{}, fmt.Errorf("create recipe: %w", err)
+	}
+	return newRecipeDetail(recipe, ingredients), nil
+}
+
+// ReplaceRecipe replaces the recipe with id as a whole. It fails like
+// CreateRecipe, or with ErrNotFound.
+func (s *Service) ReplaceRecipe(ctx context.Context, id int64, in domain.Recipe) (RecipeDetail, error) {
+	recipe, ingredients, err := s.validRecipe(ctx, in)
+	if err != nil {
+		return RecipeDetail{}, fmt.Errorf("replace recipe %d: %w", id, err)
+	}
+	recipe.ID = id
+	if err := s.db.ReplaceRecipe(ctx, recipe); err != nil {
+		return RecipeDetail{}, fmt.Errorf("replace recipe %d: %w", id, err)
 	}
 	return newRecipeDetail(recipe, ingredients), nil
 }

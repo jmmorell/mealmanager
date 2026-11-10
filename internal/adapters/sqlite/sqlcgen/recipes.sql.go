@@ -94,6 +94,24 @@ func (q *Queries) CreateRecipeStep(ctx context.Context, arg CreateRecipeStepPara
 	return err
 }
 
+const deleteRecipeLines = `-- name: DeleteRecipeLines :exec
+DELETE FROM recipe_lines WHERE recipe_id = ?
+`
+
+func (q *Queries) DeleteRecipeLines(ctx context.Context, recipeID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteRecipeLines, recipeID)
+	return err
+}
+
+const deleteRecipeSteps = `-- name: DeleteRecipeSteps :exec
+DELETE FROM recipe_steps WHERE recipe_id = ?
+`
+
+func (q *Queries) DeleteRecipeSteps(ctx context.Context, recipeID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteRecipeSteps, recipeID)
+	return err
+}
+
 const getRecipe = `-- name: GetRecipe :one
 SELECT id, name, name_key, description, servings, prep_minutes, cook_minutes, source, deleted_at FROM recipes WHERE id = ? AND deleted_at IS NULL
 `
@@ -217,4 +235,38 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateRecipe = `-- name: UpdateRecipe :execrows
+UPDATE recipes SET
+    name = ?, name_key = ?, description = ?, servings = ?, prep_minutes = ?, cook_minutes = ?, source = ?
+WHERE id = ? AND deleted_at IS NULL
+`
+
+type UpdateRecipeParams struct {
+	Name        string
+	NameKey     string
+	Description sql.NullString
+	Servings    int64
+	PrepMinutes sql.NullInt64
+	CookMinutes sql.NullInt64
+	Source      sql.NullString
+	ID          int64
+}
+
+func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateRecipe,
+		arg.Name,
+		arg.NameKey,
+		arg.Description,
+		arg.Servings,
+		arg.PrepMinutes,
+		arg.CookMinutes,
+		arg.Source,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

@@ -29,3 +29,14 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- name: CountRecipes :one
 SELECT count(*) FROM recipes
 WHERE name_key LIKE sqlc.arg(pattern) ESCAPE '\' AND deleted_at IS NULL;
+
+-- name: UpdateRecipe :execrows
+UPDATE recipes SET
+    name = ?, name_key = ?, description = ?, servings = ?, prep_minutes = ?, cook_minutes = ?, source = ?
+WHERE id = ? AND deleted_at IS NULL;
+
+-- name: DeleteRecipeLines :exec
+DELETE FROM recipe_lines WHERE recipe_id = ?;
+
+-- name: DeleteRecipeSteps :exec
+DELETE FROM recipe_steps WHERE recipe_id = ?;

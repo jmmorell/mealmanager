@@ -317,3 +317,53 @@ func TestListingRecipesRejectsAPageOutOfBounds(t *testing.T) {
 	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
 	assertInvalidFields(t, body, "limit")
 }
+
+func TestReplacingARecipeReplacesItsLinesAndSteps(t *testing.T) {
+	k := newKitchen(t)
+	id := k.createRecipe(t, k.omelette())
+	path := recipePath(id)
+	replacement := `{"name": "Truita d'ou", "servings": 1, "steps": ["Batre.", "Quallar."],
+		"lines": [{"ingredient_id": ` + itoa(k.egg) + `, "quantity": 2, "unit": "piece"}, {"ingredient_id": ` + itoa(k.salt) + `}]}`
+	want := `{"id": ` + itoa(id) + `, "name": "Truita d'ou", "servings": 1, "steps": ["Batre.", "Quallar."],
+		"lines": [
+			{"ingredient_id": ` + itoa(k.egg) + `, "ingredient_name": "Ou", "quantity": 2, "unit": "piece"},
+			{"ingredient_id": ` + itoa(k.salt) + `, "ingredient_name": "Sal"}
+		],
+		"allergens": ["eggs"], "animal_sources": ["egg"]}`
+
+	res := k.doJSON(http.MethodPut, path, replacement)
+
+	body := assertMatchesSpec(t, http.MethodPut, path, res)
+	assertStatus(t, res, http.StatusOK)
+	assertJSONFields(t, body, want)
+	stored := readBody(t, k.do(http.MethodGet, path, testAPIKey))
+	assertJSONFields(t, stored, want)
+	var fields map[string]any
+	decode(t, stored, &fields)
+	for _, key := range []string{"description", "prep_minutes", "cook_minutes", "source"} {
+		if _, present := fields[key]; present {
+			t.Errorf("%s survived the replacement: %s", key, stored)
+		}
+	}
+}
+
+func TestReplacingARecipeChecksItLikeCreatingOne(t *testing.T) {
+	k := newKitchen(t)
+	path := recipePath(k.createRecipe(t, k.omelette()))
+
+	res := k.doJSON(http.MethodPut, path, `{"name": "Truita", "servings": 0, "steps": ["Fer-la."],
+		"lines": [{"ingredient_id": 999}]}`)
+
+	body := assertMatchesSpec(t, http.MethodPut, path, res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "servings", "lines[0].ingredient_id")
+}
+
+func TestReplacingAMissingRecipeIsNotFound(t *testing.T) {
+	k := newKitchen(t)
+
+	res := k.doJSON(http.MethodPut, "/v1/recipes/999", k.omelette())
+
+	body := assertMatchesSpec(t, http.MethodPut, "/v1/recipes/999", res)
+	assertProblem(t, res, body, http.StatusNotFound, "not_found")
+}
