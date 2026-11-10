@@ -1,6 +1,8 @@
 package domain_test
 
 import (
+	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -42,5 +44,49 @@ func TestAPlantBasedAllergenFreeRecipeHasEmptyContents(t *testing.T) {
 
 	if allergens == nil || len(allergens) != 0 || sources == nil || len(sources) != 0 {
 		t.Errorf("contents = %v, %v, want two empty sets", allergens, sources)
+	}
+}
+
+func TestScalingARecipeMultipliesTheQuantitiesButNotThoseToTaste(t *testing.T) {
+	recipe := domain.Recipe{Servings: 4, Steps: []string{"Fer-ho."}, Lines: []domain.IngredientLine{
+		line(1, 6, domain.Piece), line(2, 0.6, domain.Kilogram), toTaste(3),
+	}}
+
+	scaled, err := recipe.Scaled(6)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := domain.Recipe{Servings: 6, Steps: []string{"Fer-ho."}, Lines: []domain.IngredientLine{
+		line(1, 9, domain.Piece), line(2, 0.9, domain.Kilogram), toTaste(3),
+	}}
+	if !reflect.DeepEqual(scaled, want) {
+		t.Errorf("scaled = %+v\nwant     %+v", scaled, want)
+	}
+	if *recipe.Lines[0].Quantity != 6 || recipe.Servings != 4 {
+		t.Errorf("scaling changed the original recipe: %+v", recipe)
+	}
+}
+
+func TestScaledQuantitiesAreRoundedToHundredths(t *testing.T) {
+	recipe := domain.Recipe{Servings: 3, Lines: []domain.IngredientLine{line(1, 100, domain.Gram)}}
+
+	scaled, err := recipe.Scaled(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := *scaled.Lines[0].Quantity; got != 33.33 {
+		t.Errorf("quantity = %v, want 33.33", got)
+	}
+}
+
+func TestARecipeScalesOnlyToAValidNumberOfServings(t *testing.T) {
+	for _, servings := range []int{0, 101} {
+		_, err := domain.Recipe{Servings: 4}.Scaled(servings)
+		var invalid *domain.ValidationError
+		if !errors.As(err, &invalid) || invalid.Fields[0].Field != "servings" {
+			t.Errorf("Scaled(%d) error = %v, want an invalid servings", servings, err)
+		}
 	}
 }

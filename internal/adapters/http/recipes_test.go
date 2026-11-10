@@ -229,3 +229,42 @@ func TestARecipeShowsItsNutritionPerServingAndTheLinesLeftOut(t *testing.T) {
 	assertJSONEqual(t, got, `{"energy_kcal": 426.07, "energy_kj": 1782.68, "protein": 12.45, "complete": false,
 		"incomplete_lines": [{"line": 3, "reason": "no_quantity"}]}`)
 }
+
+func TestARecipeCanBeReadScaledToAnotherNumberOfServings(t *testing.T) {
+	k := newKitchen(t)
+	id := k.createRecipe(t, k.omelette())
+	unscaled := readBody(t, k.do(http.MethodGet, recipePath(id), testAPIKey))
+	var original struct {
+		Nutrition json.RawMessage `json:"nutrition_per_serving"`
+	}
+	decode(t, unscaled, &original)
+
+	path := recipePath(id) + "?servings=6"
+	res := k.do(http.MethodGet, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, res)
+	assertStatus(t, res, http.StatusOK)
+	assertJSONFields(t, body, `{
+		"servings": 6,
+		"lines": [
+			{"ingredient_id": `+itoa(k.egg)+`, "ingredient_name": "Ou", "quantity": 9, "unit": "piece"},
+			{"ingredient_id": `+itoa(k.potato)+`, "ingredient_name": "Patata", "quantity": 0.9, "unit": "kg", "note": "a daus"},
+			{"ingredient_id": `+itoa(k.oil)+`, "ingredient_name": "Oli d'oliva", "quantity": 150, "unit": "ml"},
+			{"ingredient_id": `+itoa(k.salt)+`, "ingredient_name": "Sal"}
+		],
+		"nutrition_per_serving": `+string(original.Nutrition)+`
+	}`)
+	assertJSONFields(t, readBody(t, k.do(http.MethodGet, recipePath(id), testAPIKey)), `{"servings": 4}`)
+}
+
+func TestARecipeCannotBeScaledOutsideTheServingsBounds(t *testing.T) {
+	k := newKitchen(t)
+	id := k.createRecipe(t, k.omelette())
+	path := recipePath(id) + "?servings=0"
+
+	res := k.do(http.MethodGet, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "servings")
+}

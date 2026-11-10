@@ -198,6 +198,16 @@ paths:
       operationId: getRecipe
       summary: Get a recipe
       tags: [recipes]
+      parameters:
+        - name: servings
+          in: query
+          description: |
+            Scale the quantities to this number of servings. Lines to taste and
+            the nutrition per serving stay the same; the stored recipe does not change.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
       responses:
         "200":
           description: The recipe.

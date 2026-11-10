@@ -62,9 +62,7 @@ func NewRecipe(in Recipe) (Recipe, error) {
 	in.Name = v.name("name", in.Name)
 	in.Description = strings.TrimSpace(in.Description)
 	in.Source = strings.TrimSpace(in.Source)
-	if in.Servings < MinServings || in.Servings > MaxServings {
-		v.add("servings", fmt.Sprintf("must be between %d and %d", MinServings, MaxServings))
-	}
+	v.servings("servings", in.Servings)
 	v.minutes("prep_minutes", in.PrepMinutes)
 	v.minutes("cook_minutes", in.CookMinutes)
 
@@ -93,6 +91,34 @@ func NewRecipe(in Recipe) (Recipe, error) {
 		return Recipe{}, err
 	}
 	return in, nil
+}
+
+// Scaled returns the recipe for another number of servings, multiplying each
+// quantity, rounded to hundredths, and leaving lines to taste as they are.
+func (r Recipe) Scaled(servings int) (Recipe, error) {
+	v := &validator{}
+	v.servings("servings", servings)
+	if err := v.err(); err != nil {
+		return Recipe{}, err
+	}
+	factor := float64(servings) / float64(r.Servings)
+	lines := make([]IngredientLine, len(r.Lines))
+	for i, line := range r.Lines {
+		if !line.ToTaste() {
+			quantity := round(*line.Quantity * factor)
+			line.Quantity = &quantity
+		}
+		lines[i] = line
+	}
+	r.Lines = lines
+	r.Servings = servings
+	return r, nil
+}
+
+func (v *validator) servings(field string, servings int) {
+	if servings < MinServings || servings > MaxServings {
+		v.add(field, fmt.Sprintf("must be between %d and %d", MinServings, MaxServings))
+	}
 }
 
 func (v *validator) minutes(field string, value *int) {

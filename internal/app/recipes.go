@@ -50,8 +50,10 @@ func (s *Service) CreateRecipe(ctx context.Context, in domain.Recipe) (RecipeDet
 	return newRecipeDetail(recipe, ingredients), nil
 }
 
-// GetRecipe returns the recipe with id, or ErrNotFound.
-func (s *Service) GetRecipe(ctx context.Context, id int64) (RecipeDetail, error) {
+// GetRecipe returns the recipe with id, or ErrNotFound. If servings is not
+// nil, the recipe is scaled to it, which may fail with a
+// *domain.ValidationError; its nutrition per serving does not change.
+func (s *Service) GetRecipe(ctx context.Context, id int64, servings *int) (RecipeDetail, error) {
 	recipe, err := s.db.GetRecipe(ctx, id)
 	if err != nil {
 		return RecipeDetail{}, fmt.Errorf("get recipe %d: %w", id, err)
@@ -63,7 +65,13 @@ func (s *Service) GetRecipe(ctx context.Context, id int64) (RecipeDetail, error)
 	if len(missing) > 0 {
 		return RecipeDetail{}, fmt.Errorf("get recipe %d: lines refer to missing ingredients: %v", id, missing)
 	}
-	return newRecipeDetail(recipe, ingredients), nil
+	detail := newRecipeDetail(recipe, ingredients)
+	if servings != nil {
+		if detail.Recipe, err = recipe.Scaled(*servings); err != nil {
+			return RecipeDetail{}, fmt.Errorf("get recipe %d: %w", id, err)
+		}
+	}
+	return detail, nil
 }
 
 // validRecipe checks in, and that the ingredients of its lines exist, reporting

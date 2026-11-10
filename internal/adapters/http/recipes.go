@@ -17,7 +17,7 @@ func (s *server) CreateRecipe(ctx context.Context, req api.CreateRecipeRequestOb
 }
 
 func (s *server) GetRecipe(ctx context.Context, req api.GetRecipeRequestObject) (api.GetRecipeResponseObject, error) {
-	recipe, err := s.service.GetRecipe(ctx, req.Id)
+	recipe, err := s.service.GetRecipe(ctx, req.Id, req.Params.Servings)
 	if err != nil {
 		return nil, err
 	}
