@@ -6,3 +6,4 @@ We left these out for now, as a personal project with no domain yet doesn't need
 - **OpenTelemetry:** JSON logs with a request ID are enough to diagnose a single-user service for now.
 - **Dockerfile and `compose.yaml`:** the service runs locally with `make run`. A static binary without CGO makes these quick to add, with a volume for the SQLite file.
 - **Automated deployment:** publishing an image and deploying it, which requires choosing a provider.
+- **Importing a public food database:** ingredients are entered by hand through the API, and an agent can fill them in. Importing USDA FoodData Central or BEDCA would provide nutrition facts in bulk, but it needs a mapping to allergens and animal sources, which those databases don't provide reliably.
