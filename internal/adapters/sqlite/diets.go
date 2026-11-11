@@ -53,6 +53,19 @@ func (db *DB) GetDiet(ctx context.Context, id int64) (domain.Diet, error) {
 	return dietFrom(row)
 }
 
+// GetDietByNameKey returns the diet whose name has this domain.NameKey, or
+// app.ErrNotFound.
+func (db *DB) GetDietByNameKey(ctx context.Context, key string) (domain.Diet, error) {
+	row, err := db.queries.GetDietByNameKey(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Diet{}, app.ErrNotFound
+	}
+	if err != nil {
+		return domain.Diet{}, fmt.Errorf("get diet by name: %w", err)
+	}
+	return dietFrom(row)
+}
+
 func dietColumnsOf(in domain.Diet) (dietColumns, error) {
 	goals := make([]storedGoal, len(in.Goals))
 	for i, g := range in.Goals {

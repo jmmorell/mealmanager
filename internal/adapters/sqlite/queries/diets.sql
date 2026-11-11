@@ -5,3 +5,6 @@ RETURNING id;
 
 -- name: GetDiet :one
 SELECT * FROM diets WHERE id = ?;
+
+-- name: GetDietByNameKey :one
+SELECT * FROM diets WHERE name_key = ?;

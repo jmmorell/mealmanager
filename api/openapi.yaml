@@ -356,6 +356,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/DietNameTaken"
         "500":
           $ref: "#/components/responses/InternalError"
   /v1/diets/{id}:
@@ -462,6 +464,14 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/IngredientInUseProblem"
+    DietNameTaken:
+      description: |
+        Another diet has the same name, ignoring case and accents. Code
+        `diet_name_taken`; `diet` is the existing one.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/DietNameTakenProblem"
     Unauthorized:
       description: The API key is missing or invalid.
       headers:
@@ -961,6 +971,14 @@ components:
         deleted:
           type: boolean
           description: Whether the recipe is deleted; restore it to change it.
+    DietNameTakenProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [diet]
+          properties:
+            diet:
+              $ref: "#/components/schemas/Diet"
     FieldError:
       type: object
       additionalProperties: false

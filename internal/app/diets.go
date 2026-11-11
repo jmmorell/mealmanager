@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jmmorell/mealmanager/internal/domain"
@@ -12,13 +13,29 @@ type DietStore interface {
 	CreateDiet(ctx context.Context, in domain.Diet) (domain.Diet, error)
 	// GetDiet returns ErrNotFound if there is no diet with id.
 	GetDiet(ctx context.Context, id int64) (domain.Diet, error)
+	// GetDietByNameKey returns ErrNotFound if no diet has a name with this
+	// domain.NameKey.
+	GetDietByNameKey(ctx context.Context, key string) (domain.Diet, error)
+}
+
+// DietNameTakenError means another diet already has the name, ignoring case
+// and accents.
+type DietNameTakenError struct {
+	Existing domain.Diet
+}
+
+func (e *DietNameTakenError) Error() string {
+	return fmt.Sprintf("diet name taken by diet %d", e.Existing.ID)
 }
 
 // CreateDiet adds a diet. It returns a *domain.ValidationError if the diet is
-// invalid.
+// invalid, and a *DietNameTakenError if its name is in use.
 func (s *Service) CreateDiet(ctx context.Context, in domain.Diet) (domain.Diet, error) {
 	diet, err := domain.NewDiet(in)
 	if err != nil {
+		return domain.Diet{}, fmt.Errorf("create diet: %w", err)
+	}
+	if err := s.checkDietNameFree(ctx, diet.Name, 0); err != nil {
 		return domain.Diet{}, fmt.Errorf("create diet: %w", err)
 	}
 	created, err := s.db.CreateDiet(ctx, diet)
@@ -35,4 +52,19 @@ func (s *Service) GetDiet(ctx context.Context, id int64) (domain.Diet, error) {
 		return domain.Diet{}, fmt.Errorf("get diet %d: %w", id, err)
 	}
 	return diet, nil
+}
+
+// checkDietNameFree returns a *DietNameTakenError if a diet other than self
+// has name, ignoring case and accents.
+func (s *Service) checkDietNameFree(ctx context.Context, name string, self int64) error {
+	existing, err := s.db.GetDietByNameKey(ctx, domain.NameKey(name))
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return nil
+	case err != nil:
+		return err
+	case existing.ID != self:
+		return &DietNameTakenError{Existing: existing}
+	}
+	return nil
 }

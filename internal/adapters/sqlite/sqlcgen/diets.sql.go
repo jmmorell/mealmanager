@@ -53,3 +53,21 @@ func (q *Queries) GetDiet(ctx context.Context, id int64) (Diet, error) {
 	)
 	return i, err
 }
+
+const getDietByNameKey = `-- name: GetDietByNameKey :one
+SELECT id, name, name_key, excluded_allergens, excluded_animal_sources, goals FROM diets WHERE name_key = ?
+`
+
+func (q *Queries) GetDietByNameKey(ctx context.Context, nameKey string) (Diet, error) {
+	row := q.db.QueryRowContext(ctx, getDietByNameKey, nameKey)
+	var i Diet
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.NameKey,
+		&i.ExcludedAllergens,
+		&i.ExcludedAnimalSources,
+		&i.Goals,
+	)
+	return i, err
+}

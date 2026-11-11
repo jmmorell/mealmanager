@@ -86,3 +86,21 @@ func TestReadingAMissingDietIsNotFound(t *testing.T) {
 	body := assertMatchesSpec(t, http.MethodGet, "/v1/diets/999", res)
 	assertProblem(t, res, body, http.StatusNotFound, "not_found")
 }
+
+func TestADietNameIsTakenRegardlessOfCaseAndAccents(t *testing.T) {
+	server := newTestServer(t)
+	id := server.createDiet(t, `{"name": "Hipocalòrica", "excluded_allergens": [], "excluded_animal_sources": [],
+		"goals": [{"nutrient": "energy_kcal", "max": 1500}]}`)
+
+	res := server.doJSON(http.MethodPost, "/v1/diets", `{"name": "HIPOCALORICA", "excluded_allergens": ["milk"], "excluded_animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/diets", res)
+	assertProblem(t, res, body, http.StatusConflict, "diet_name_taken")
+	var problem struct {
+		Diet api.Diet `json:"diet"`
+	}
+	decode(t, body, &problem)
+	if problem.Diet.Id != id || problem.Diet.Name != "Hipocalòrica" {
+		t.Errorf("problem names diet %+v, want the existing Hipocalòrica (id %d)", problem.Diet, id)
+	}
+}
