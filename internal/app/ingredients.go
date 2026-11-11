@@ -52,8 +52,7 @@ type IngredientPage struct {
 }
 
 // IngredientNameTakenError means another ingredient already has the name,
-// ignoring case
-// and accents.
+// ignoring case and accents.
 type IngredientNameTakenError struct {
 	Existing domain.Ingredient
 }

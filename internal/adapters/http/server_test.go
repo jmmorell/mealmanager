@@ -285,3 +285,14 @@ func TestFailuresAreLoggedUnderTheRequestIDTheClientReceives(t *testing.T) {
 		t.Errorf("failure logged under request_id %q (logged: %v), want %q", got, logged, requestID)
 	}
 }
+
+func TestTheContractIsValidIncludingItsExamples(t *testing.T) {
+	spec, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := spec.Validate(context.Background()); err != nil {
+		t.Errorf("api/openapi.yaml is invalid: %v", err)
+	}
+}

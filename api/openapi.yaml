@@ -648,6 +648,14 @@ components:
         sugars: {type: number, format: double, minimum: 0}
         protein: {type: number, format: double, minimum: 0}
         salt: {type: number, format: double, minimum: 0}
+      example:
+        energy_kcal: 143
+        fat: 9.5
+        saturates: 3.1
+        carbohydrate: 0.7
+        sugars: 0.4
+        protein: 12.6
+        salt: 0.36
     NutritionFactsInput:
       type: object
       description: |
@@ -696,6 +704,12 @@ components:
           exclusiveMinimum: true
           minimum: 0
           description: The weight of one piece. Without it, recipes cannot count lines measured in pieces.
+      example:
+        name: Ou
+        allergens: [eggs]
+        animal_sources: [egg]
+        nutrition: {energy_kcal: 143, fat: 9.5, saturates: 3.1, carbohydrate: 0.7, sugars: 0.4, protein: 12.6, salt: 0.36}
+        piece_weight_g: 50
     Ingredient:
       type: object
       additionalProperties: false
@@ -724,6 +738,13 @@ components:
         piece_weight_g:
           type: number
           format: double
+      example:
+        id: 1
+        name: Ou
+        allergens: [eggs]
+        animal_sources: [egg]
+        nutrition: {energy_kcal: 143, fat: 9.5, saturates: 3.1, carbohydrate: 0.7, sugars: 0.4, protein: 12.6, salt: 0.36}
+        piece_weight_g: 50
     IngredientList:
       type: object
       additionalProperties: false
@@ -798,6 +819,16 @@ components:
           items:
             type: string
             minLength: 1
+      example:
+        name: Truita de patates
+        servings: 4
+        prep_minutes: 15
+        cook_minutes: 20
+        lines:
+          - {ingredient_id: 1, quantity: 6, unit: piece}
+          - {ingredient_id: 2, quantity: 0.6, unit: kg, note: a daus}
+          - {ingredient_id: 3}
+        steps: [Fregir les patates., Batre els ous i barrejar-ho., Quallar la truita.]
     IngredientLine:
       type: object
       additionalProperties: false
@@ -860,6 +891,30 @@ components:
           $ref: "#/components/schemas/NutritionPerServing"
         diet_fit:
           $ref: "#/components/schemas/DietFit"
+      example:
+        id: 7
+        name: Truita de patates
+        servings: 4
+        prep_minutes: 15
+        cook_minutes: 20
+        lines:
+          - {ingredient_id: 1, ingredient_name: Ou, quantity: 6, unit: piece}
+          - {ingredient_id: 2, ingredient_name: Patata, quantity: 0.6, unit: kg, note: a daus}
+          - {ingredient_id: 3, ingredient_name: Sal}
+        steps: [Fregir les patates., Batre els ous i barrejar-ho., Quallar la truita.]
+        allergens: [eggs]
+        animal_sources: [egg]
+        nutrition_per_serving:
+          energy_kcal: 222.75
+          energy_kj: 931.99
+          fat: 7.28
+          saturates: 2.33
+          carbohydrate: 26.03
+          sugars: 1.5
+          protein: 12.45
+          salt: 0.27
+          complete: false
+          incomplete_lines: [{line: 2, reason: no_quantity}]
     RecipeSummary:
       type: object
       additionalProperties: false
@@ -872,6 +927,10 @@ components:
           type: string
         servings:
           type: integer
+      example:
+        id: 7
+        name: Truita de patates
+        servings: 4
     RecipeList:
       type: object
       additionalProperties: false
@@ -968,6 +1027,13 @@ components:
           description: Daily goals, which meal plans aim for.
           items:
             $ref: "#/components/schemas/Goal"
+      example:
+        name: Vegana sense gluten
+        excluded_allergens: [cereals_containing_gluten]
+        excluded_animal_sources: [meat, fish, shellfish, dairy, egg, honey]
+        goals:
+          - {nutrient: energy_kcal, min: 1800, max: 2200}
+          - {nutrient: salt, max: 5}
     Diet:
       type: object
       additionalProperties: false
@@ -994,6 +1060,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Goal"
+      example:
+        id: 3
+        name: Vegana sense gluten
+        excluded_allergens: [cereals_containing_gluten]
+        excluded_animal_sources: [meat, fish, shellfish, dairy, egg, honey]
+        goals:
+          - {nutrient: energy_kcal, min: 1800, max: 2200}
+          - {nutrient: salt, max: 5}
     DietList:
       type: object
       additionalProperties: false
@@ -1024,6 +1098,10 @@ components:
           description: The exclusions the recipe breaks, allergens first, each in canonical order.
           items:
             $ref: "#/components/schemas/Violation"
+      example:
+        diet_id: 3
+        fits: false
+        violations: [{excluded_animal_source: egg, lines: [0]}]
     Violation:
       type: object
       additionalProperties: false
@@ -1072,6 +1150,13 @@ components:
           properties:
             ingredient:
               $ref: "#/components/schemas/Ingredient"
+      example:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: ingredient_name_taken
+        detail: Another ingredient has this name. Reuse it.
+        ingredient: {id: 1, name: Ou, allergens: [eggs], animal_sources: [egg]}
     IngredientInUseProblem:
       allOf:
         - $ref: "#/components/schemas/Problem"
@@ -1082,6 +1167,13 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/RecipeUse"
+      example:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: ingredient_in_use
+        detail: Recipes use this ingredient. Change them first.
+        recipes: [{id: 7, name: Truita de patates, deleted: false}]
     RecipeUse:
       type: object
       additionalProperties: false
@@ -1104,6 +1196,13 @@ components:
           properties:
             diet:
               $ref: "#/components/schemas/Diet"
+      example:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: diet_name_taken
+        detail: Another diet has this name.
+        diet: {id: 3, name: Vegana sense gluten, excluded_allergens: [], excluded_animal_sources: [meat], goals: []}
     FieldError:
       type: object
       additionalProperties: false
