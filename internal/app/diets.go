@@ -16,6 +16,30 @@ type DietStore interface {
 	// GetDietByNameKey returns ErrNotFound if no diet has a name with this
 	// domain.NameKey.
 	GetDietByNameKey(ctx context.Context, key string) (domain.Diet, error)
+	// ListDiets returns a page of the diets whose name key contains fragment,
+	// sorted by name key, and how many match in all.
+	ListDiets(ctx context.Context, fragment string, page domain.Page) ([]domain.Diet, int, error)
+}
+
+// DietPage is a page of a list of diets.
+type DietPage struct {
+	Items []domain.Diet
+	// Total counts the matches across all pages.
+	Total int
+}
+
+// ListDiets returns a page of the diets whose name contains name, ignoring
+// case and accents. A nil limit or offset takes its default.
+func (s *Service) ListDiets(ctx context.Context, name string, limit, offset *int) (DietPage, error) {
+	page, err := domain.NewPage(limit, offset)
+	if err != nil {
+		return DietPage{}, fmt.Errorf("list diets: %w", err)
+	}
+	items, total, err := s.db.ListDiets(ctx, domain.NameKey(name), page)
+	if err != nil {
+		return DietPage{}, fmt.Errorf("list diets: %w", err)
+	}
+	return DietPage{Items: items, Total: total}, nil
 }
 
 // DietNameTakenError means another diet already has the name, ignoring case

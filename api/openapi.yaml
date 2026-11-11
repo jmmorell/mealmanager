@@ -335,6 +335,28 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
   /v1/diets:
+    get:
+      operationId: listDiets
+      summary: List or search diets
+      description: Sorted by name, ignoring case and accents.
+      tags: [diets]
+      parameters:
+        - $ref: "#/components/parameters/Name"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: A page of diets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DietList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       operationId: createDiet
       summary: Add a diet
@@ -914,6 +936,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Goal"
+    DietList:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Diet"
+        total:
+          type: integer
+          description: How many diets match, across all pages.
     Problem:
       type: object
       description: An RFC 9457 problem document.

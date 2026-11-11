@@ -66,6 +66,29 @@ func (db *DB) GetDietByNameKey(ctx context.Context, key string) (domain.Diet, er
 	return dietFrom(row)
 }
 
+// ListDiets returns a page of the diets whose name key contains fragment, and
+// how many match in all.
+func (db *DB) ListDiets(ctx context.Context, fragment string, page domain.Page) ([]domain.Diet, int, error) {
+	pattern := containing(fragment)
+	rows, err := db.queries.ListDiets(ctx, sqlcgen.ListDietsParams{
+		Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list diets: %w", err)
+	}
+	total, err := db.queries.CountDiets(ctx, pattern)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count diets: %w", err)
+	}
+	items := make([]domain.Diet, len(rows))
+	for i, row := range rows {
+		if items[i], err = dietFrom(row); err != nil {
+			return nil, 0, err
+		}
+	}
+	return items, int(total), nil
+}
+
 func dietColumnsOf(in domain.Diet) (dietColumns, error) {
 	goals := make([]storedGoal, len(in.Goals))
 	for i, g := range in.Goals {

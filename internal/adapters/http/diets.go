@@ -23,6 +23,18 @@ func (s *server) GetDiet(ctx context.Context, req api.GetDietRequestObject) (api
 	return api.GetDiet200JSONResponse(dietToAPI(diet)), nil
 }
 
+func (s *server) ListDiets(ctx context.Context, req api.ListDietsRequestObject) (api.ListDietsResponseObject, error) {
+	page, err := s.service.ListDiets(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.Diet, len(page.Items))
+	for i, diet := range page.Items {
+		items[i] = dietToAPI(diet)
+	}
+	return api.ListDiets200JSONResponse{Items: items, Total: page.Total}, nil
+}
+
 func dietFromInput(in api.DietInput) domain.Diet {
 	out := domain.Diet{
 		Name:                  in.Name,

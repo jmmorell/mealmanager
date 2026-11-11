@@ -2,6 +2,7 @@ package httpadapter_test
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/jmmorell/mealmanager/internal/adapters/http/api"
@@ -103,4 +104,43 @@ func TestADietNameIsTakenRegardlessOfCaseAndAccents(t *testing.T) {
 	if problem.Diet.Id != id || problem.Diet.Name != "Hipocalòrica" {
 		t.Errorf("problem names diet %+v, want the existing Hipocalòrica (id %d)", problem.Diet, id)
 	}
+}
+
+func (s *testServer) createDietsNamed(t *testing.T, names ...string) map[string]int64 {
+	t.Helper()
+	ids := map[string]int64{}
+	for _, name := range names {
+		ids[name] = s.createDiet(t, `{"name": "`+name+`", "excluded_allergens": ["milk"], "excluded_animal_sources": []}`)
+	}
+	return ids
+}
+
+func TestDietsAreListedByNameAndSearchedAndPaged(t *testing.T) {
+	server := newTestServer(t)
+	server.createDietsNamed(t, "Vegana", "Sense gluten", "Vegetariana", "Àpat lleuger")
+
+	for path, want := range map[string]struct {
+		names []string
+		total int
+	}{
+		"/v1/diets":                  {[]string{"Àpat lleuger", "Sense gluten", "Vegana", "Vegetariana"}, 4},
+		"/v1/diets?name=VEG":         {[]string{"Vegana", "Vegetariana"}, 2},
+		"/v1/diets?limit=2&offset=1": {[]string{"Sense gluten", "Vegana"}, 4},
+		"/v1/diets?name=apat":        {[]string{"Àpat lleuger"}, 1},
+	} {
+		res := server.do(http.MethodGet, path, testAPIKey)
+		body := assertMatchesSpec(t, http.MethodGet, path, res)
+		names, total := listedNames(t, body)
+		if !slices.Equal(names, want.names) || total != want.total {
+			t.Errorf("%s listed %v (total %d), want %v (total %d)", path, names, total, want.names, want.total)
+		}
+	}
+}
+
+func TestListingDietsRejectsAPageOutOfBounds(t *testing.T) {
+	res := newTestServer(t).do(http.MethodGet, "/v1/diets?limit=201", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, "/v1/diets", res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "limit")
 }

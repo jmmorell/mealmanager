@@ -9,6 +9,18 @@ import (
 	"context"
 )
 
+const countDiets = `-- name: CountDiets :one
+SELECT count(*) FROM diets
+WHERE name_key LIKE ?1 ESCAPE '\'
+`
+
+func (q *Queries) CountDiets(ctx context.Context, pattern string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countDiets, pattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createDiet = `-- name: CreateDiet :one
 INSERT INTO diets (name, name_key, excluded_allergens, excluded_animal_sources, goals)
 VALUES (?, ?, ?, ?, ?)
@@ -70,4 +82,48 @@ func (q *Queries) GetDietByNameKey(ctx context.Context, nameKey string) (Diet, e
 		&i.Goals,
 	)
 	return i, err
+}
+
+const listDiets = `-- name: ListDiets :many
+SELECT id, name, name_key, excluded_allergens, excluded_animal_sources, goals FROM diets
+WHERE name_key LIKE ?1 ESCAPE '\'
+ORDER BY name_key, id
+LIMIT ?3 OFFSET ?2
+`
+
+type ListDietsParams struct {
+	Pattern   string
+	RowOffset int64
+	RowLimit  int64
+}
+
+// pattern is a LIKE pattern over name_key that escapes with a backslash.
+func (q *Queries) ListDiets(ctx context.Context, arg ListDietsParams) ([]Diet, error) {
+	rows, err := q.db.QueryContext(ctx, listDiets, arg.Pattern, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Diet
+	for rows.Next() {
+		var i Diet
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.NameKey,
+			&i.ExcludedAllergens,
+			&i.ExcludedAnimalSources,
+			&i.Goals,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
