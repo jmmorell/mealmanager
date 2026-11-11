@@ -11,6 +11,10 @@ import (
 // DietStore is the port for storing diets.
 type DietStore interface {
 	CreateDiet(ctx context.Context, in domain.Diet) (domain.Diet, error)
+	// ReplaceDiet stores in under in.ID, or returns ErrNotFound.
+	ReplaceDiet(ctx context.Context, in domain.Diet) error
+	// DeleteDiet returns ErrNotFound if there is no diet with id.
+	DeleteDiet(ctx context.Context, id int64) error
 	// GetDiet returns ErrNotFound if there is no diet with id.
 	GetDiet(ctx context.Context, id int64) (domain.Diet, error)
 	// GetDietByNameKey returns ErrNotFound if no diet has a name with this
@@ -67,6 +71,34 @@ func (s *Service) CreateDiet(ctx context.Context, in domain.Diet) (domain.Diet, 
 		return domain.Diet{}, fmt.Errorf("create diet: %w", err)
 	}
 	return created, nil
+}
+
+// ReplaceDiet replaces the diet with id as a whole. It fails like CreateDiet,
+// or with ErrNotFound, which it checks first.
+func (s *Service) ReplaceDiet(ctx context.Context, id int64, in domain.Diet) (domain.Diet, error) {
+	if _, err := s.db.GetDiet(ctx, id); err != nil {
+		return domain.Diet{}, fmt.Errorf("replace diet %d: %w", id, err)
+	}
+	diet, err := domain.NewDiet(in)
+	if err != nil {
+		return domain.Diet{}, fmt.Errorf("replace diet %d: %w", id, err)
+	}
+	if err := s.checkDietNameFree(ctx, diet.Name, id); err != nil {
+		return domain.Diet{}, fmt.Errorf("replace diet %d: %w", id, err)
+	}
+	diet.ID = id
+	if err := s.db.ReplaceDiet(ctx, diet); err != nil {
+		return domain.Diet{}, fmt.Errorf("replace diet %d: %w", id, err)
+	}
+	return diet, nil
+}
+
+// DeleteDiet deletes the diet with id for good, or returns ErrNotFound.
+func (s *Service) DeleteDiet(ctx context.Context, id int64) error {
+	if err := s.db.DeleteDiet(ctx, id); err != nil {
+		return fmt.Errorf("delete diet %d: %w", id, err)
+	}
+	return nil
 }
 
 // GetDiet returns the diet with id, or ErrNotFound.

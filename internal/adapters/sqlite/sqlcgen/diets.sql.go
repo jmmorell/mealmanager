@@ -48,6 +48,18 @@ func (q *Queries) CreateDiet(ctx context.Context, arg CreateDietParams) (int64, 
 	return id, err
 }
 
+const deleteDiet = `-- name: DeleteDiet :execrows
+DELETE FROM diets WHERE id = ?
+`
+
+func (q *Queries) DeleteDiet(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteDiet, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getDiet = `-- name: GetDiet :one
 SELECT id, name, name_key, excluded_allergens, excluded_animal_sources, goals FROM diets WHERE id = ?
 `
@@ -126,4 +138,33 @@ func (q *Queries) ListDiets(ctx context.Context, arg ListDietsParams) ([]Diet, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateDiet = `-- name: UpdateDiet :execrows
+UPDATE diets SET name = ?, name_key = ?, excluded_allergens = ?, excluded_animal_sources = ?, goals = ?
+WHERE id = ?
+`
+
+type UpdateDietParams struct {
+	Name                  string
+	NameKey               string
+	ExcludedAllergens     string
+	ExcludedAnimalSources string
+	Goals                 string
+	ID                    int64
+}
+
+func (q *Queries) UpdateDiet(ctx context.Context, arg UpdateDietParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateDiet,
+		arg.Name,
+		arg.NameKey,
+		arg.ExcludedAllergens,
+		arg.ExcludedAnimalSources,
+		arg.Goals,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

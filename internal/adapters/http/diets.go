@@ -23,6 +23,21 @@ func (s *server) GetDiet(ctx context.Context, req api.GetDietRequestObject) (api
 	return api.GetDiet200JSONResponse(dietToAPI(diet)), nil
 }
 
+func (s *server) ReplaceDiet(ctx context.Context, req api.ReplaceDietRequestObject) (api.ReplaceDietResponseObject, error) {
+	replaced, err := s.service.ReplaceDiet(ctx, req.Id, dietFromInput(*req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return api.ReplaceDiet200JSONResponse(dietToAPI(replaced)), nil
+}
+
+func (s *server) DeleteDiet(ctx context.Context, req api.DeleteDietRequestObject) (api.DeleteDietResponseObject, error) {
+	if err := s.service.DeleteDiet(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return api.DeleteDiet204Response{}, nil
+}
+
 func (s *server) ListDiets(ctx context.Context, req api.ListDietsRequestObject) (api.ListDietsResponseObject, error) {
 	page, err := s.service.ListDiets(ctx, deref(req.Params.Name), req.Params.Limit, req.Params.Offset)
 	if err != nil {

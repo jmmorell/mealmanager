@@ -41,6 +41,31 @@ func (db *DB) CreateDiet(ctx context.Context, in domain.Diet) (domain.Diet, erro
 	return in, nil
 }
 
+// ReplaceDiet stores in under in.ID, or returns app.ErrNotFound.
+func (db *DB) ReplaceDiet(ctx context.Context, in domain.Diet) error {
+	c, err := dietColumnsOf(in)
+	if err != nil {
+		return err
+	}
+	rows, err := db.queries.UpdateDiet(ctx, sqlcgen.UpdateDietParams{
+		ID: in.ID, Name: c.name, NameKey: c.nameKey, ExcludedAllergens: c.allergens,
+		ExcludedAnimalSources: c.animalSources, Goals: c.goals,
+	})
+	if err != nil {
+		return fmt.Errorf("replace diet %d: %w", in.ID, err)
+	}
+	return found(rows)
+}
+
+// DeleteDiet deletes the diet, or returns app.ErrNotFound.
+func (db *DB) DeleteDiet(ctx context.Context, id int64) error {
+	rows, err := db.queries.DeleteDiet(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete diet %d: %w", id, err)
+	}
+	return found(rows)
+}
+
 // GetDiet returns the diet with id, or app.ErrNotFound.
 func (db *DB) GetDiet(ctx context.Context, id int64) (domain.Diet, error) {
 	row, err := db.queries.GetDiet(ctx, id)

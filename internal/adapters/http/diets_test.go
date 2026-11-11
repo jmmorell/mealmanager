@@ -144,3 +144,63 @@ func TestListingDietsRejectsAPageOutOfBounds(t *testing.T) {
 	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
 	assertInvalidFields(t, body, "limit")
 }
+
+func TestReplacingADietStoresTheNewOne(t *testing.T) {
+	server := newTestServer(t)
+	id := server.createDiet(t, veganGlutenFree)
+	path := dietPath(id)
+	want := `{"id": ` + itoa(id) + `, "name": "vegana sense gluten", "excluded_allergens": [],
+		"excluded_animal_sources": ["egg"], "goals": [{"nutrient": "protein", "min": 90}]}`
+
+	res := server.doJSON(http.MethodPut, path, `{"name": "vegana sense gluten", "excluded_allergens": [],
+		"excluded_animal_sources": ["egg"], "goals": [{"nutrient": "protein", "min": 90}]}`)
+
+	body := assertMatchesSpec(t, http.MethodPut, path, res)
+	assertStatus(t, res, http.StatusOK)
+	assertJSONEqual(t, body, want)
+	assertJSONEqual(t, readBody(t, server.do(http.MethodGet, path, testAPIKey)), want)
+}
+
+func TestReplacingADietChecksItsNameAndValues(t *testing.T) {
+	server := newTestServer(t)
+	ids := server.createDietsNamed(t, "Vegana", "Vegetariana")
+	path := dietPath(ids["Vegetariana"])
+
+	for document, check := range map[string]func(*testing.T, *http.Response, []byte){
+		`{"name": "VEGANA", "excluded_allergens": ["milk"], "excluded_animal_sources": []}`: func(t *testing.T, res *http.Response, body []byte) {
+			assertProblem(t, res, body, http.StatusConflict, "diet_name_taken")
+		},
+		`{"name": "Vegetariana", "excluded_allergens": [], "excluded_animal_sources": []}`: func(t *testing.T, res *http.Response, body []byte) {
+			assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+			assertInvalidFields(t, body, "goals")
+		},
+	} {
+		res := server.doJSON(http.MethodPut, path, document)
+		check(t, res, assertMatchesSpec(t, http.MethodPut, path, res))
+	}
+}
+
+func TestReplacingAMissingDietIsNotFoundEvenWithATakenName(t *testing.T) {
+	server := newTestServer(t)
+	server.createDietsNamed(t, "Vegana")
+
+	res := server.doJSON(http.MethodPut, "/v1/diets/999", `{"name": "Vegana", "excluded_allergens": ["milk"], "excluded_animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPut, "/v1/diets/999", res)
+	assertProblem(t, res, body, http.StatusNotFound, "not_found")
+}
+
+func TestADeletedDietIsGone(t *testing.T) {
+	server := newTestServer(t)
+	path := dietPath(server.createDiet(t, veganGlutenFree))
+
+	res := server.do(http.MethodDelete, path, testAPIKey)
+	assertMatchesSpec(t, http.MethodDelete, path, res)
+	assertStatus(t, res, http.StatusNoContent)
+
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		res := server.do(method, path, testAPIKey)
+		body := assertMatchesSpec(t, method, path, res)
+		assertProblem(t, res, body, http.StatusNotFound, "not_found")
+	}
+}
