@@ -14,6 +14,7 @@ import (
 	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
 
 	"github.com/jmmorell/mealmanager/internal/adapters/sqlite/sqlcgen"
+	"github.com/jmmorell/mealmanager/internal/app"
 )
 
 //go:embed migrations/*.sql
@@ -79,4 +80,13 @@ func (db *DB) SchemaVersion(ctx context.Context) (int64, error) {
 // Close closes the database.
 func (db *DB) Close() error {
 	return db.sql.Close()
+}
+
+// found returns app.ErrNotFound if a statement that targets one row by id
+// affected none.
+func found(rows int64) error {
+	if rows == 0 {
+		return app.ErrNotFound
+	}
+	return nil
 }

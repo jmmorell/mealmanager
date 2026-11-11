@@ -69,7 +69,7 @@ type RecipeDetail struct {
 }
 
 func newRecipeDetail(recipe domain.Recipe, ingredients map[int64]domain.Ingredient) RecipeDetail {
-	allergens, sources := domain.Contents(recipe, ingredients)
+	allergens, sources := domain.AllergensAndAnimalSources(recipe, ingredients)
 	return RecipeDetail{
 		Recipe:        recipe,
 		Ingredients:   ingredients,

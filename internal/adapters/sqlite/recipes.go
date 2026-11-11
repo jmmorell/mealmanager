@@ -53,8 +53,8 @@ func (db *DB) ReplaceRecipe(ctx context.Context, in domain.Recipe) error {
 		if err != nil {
 			return err
 		}
-		if rows == 0 {
-			return app.ErrNotFound
+		if err := found(rows); err != nil {
+			return err
 		}
 		if err := q.DeleteRecipeLines(ctx, in.ID); err != nil {
 			return err
@@ -142,10 +142,7 @@ func (db *DB) DeleteRecipe(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("delete recipe %d: %w", id, err)
 	}
-	if rows == 0 {
-		return app.ErrNotFound
-	}
-	return nil
+	return found(rows)
 }
 
 // RestoreRecipe unmarks the recipe as deleted, or returns app.ErrNotFound if
@@ -155,10 +152,7 @@ func (db *DB) RestoreRecipe(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("restore recipe %d: %w", id, err)
 	}
-	if rows == 0 {
-		return app.ErrNotFound
-	}
-	return nil
+	return found(rows)
 }
 
 func writeLinesAndSteps(ctx context.Context, q *sqlcgen.Queries, id int64, in domain.Recipe) error {

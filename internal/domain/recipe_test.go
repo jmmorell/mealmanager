@@ -27,7 +27,7 @@ func TestARecipeHasTheAllergensAndAnimalSourcesOfAllItsLines(t *testing.T) {
 		line(1, 100, domain.Gram), line(2, 1, domain.Piece), toTaste(3),
 	}}
 
-	allergens, sources := domain.Contents(recipe, catalogue)
+	allergens, sources := domain.AllergensAndAnimalSources(recipe, catalogue)
 
 	if want := []domain.Allergen{domain.CerealsContainingGluten, domain.Eggs, domain.Milk, domain.Nuts}; !slices.Equal(allergens, want) {
 		t.Errorf("allergens = %v, want %v", allergens, want)
@@ -40,7 +40,7 @@ func TestARecipeHasTheAllergensAndAnimalSourcesOfAllItsLines(t *testing.T) {
 func TestAPlantBasedAllergenFreeRecipeHasEmptyContents(t *testing.T) {
 	catalogue := map[int64]domain.Ingredient{1: {Allergens: []domain.Allergen{}, AnimalSources: []domain.AnimalSource{}}}
 
-	allergens, sources := domain.Contents(domain.Recipe{Lines: []domain.IngredientLine{toTaste(1)}}, catalogue)
+	allergens, sources := domain.AllergensAndAnimalSources(domain.Recipe{Lines: []domain.IngredientLine{toTaste(1)}}, catalogue)
 
 	if allergens == nil || len(allergens) != 0 || sources == nil || len(sources) != 0 {
 		t.Errorf("contents = %v, %v, want two empty sets", allergens, sources)

@@ -44,20 +44,24 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &invalid):
 		sendProblem(w, http.StatusBadRequest, invalidProblem("The request is invalid. Read errors to correct it.", invalid.Fields))
 	case errors.As(err, &nameTaken):
-		p := newProblem(http.StatusConflict, "ingredient_name_taken", "Another ingredient has this name. Reuse it.")
-		sendProblem(w, http.StatusConflict, api.IngredientNameTakenProblem{
-			Type: p.Type, Title: p.Title, Status: p.Status, Code: p.Code, Detail: p.Detail,
-			Ingredient: ingredientToAPI(nameTaken.Existing),
+		sendProblem(w, http.StatusConflict, struct {
+			api.Problem
+			Ingredient api.Ingredient `json:"ingredient"`
+		}{
+			newProblem(http.StatusConflict, "ingredient_name_taken", "Another ingredient has this name. Reuse it."),
+			ingredientToAPI(nameTaken.Existing),
 		})
 	case errors.As(err, &inUse):
-		p := newProblem(http.StatusConflict, "ingredient_in_use", "Recipes use this ingredient. Change them first.")
 		recipes := make([]api.RecipeUse, len(inUse.Recipes))
 		for i, r := range inUse.Recipes {
 			recipes[i] = api.RecipeUse{Id: r.ID, Name: r.Name, Deleted: r.Deleted}
 		}
-		sendProblem(w, http.StatusConflict, api.IngredientInUseProblem{
-			Type: p.Type, Title: p.Title, Status: p.Status, Code: p.Code, Detail: p.Detail,
-			Recipes: recipes,
+		sendProblem(w, http.StatusConflict, struct {
+			api.Problem
+			Recipes []api.RecipeUse `json:"recipes"`
+		}{
+			newProblem(http.StatusConflict, "ingredient_in_use", "Recipes use this ingredient. Change them first."),
+			recipes,
 		})
 	case errors.Is(err, app.ErrNotFound):
 		writeProblem(w, http.StatusNotFound, "not_found", "The resource does not exist.")

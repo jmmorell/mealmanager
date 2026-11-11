@@ -42,10 +42,7 @@ func (db *DB) ReplaceIngredient(ctx context.Context, in domain.Ingredient) error
 	if err != nil {
 		return fmt.Errorf("replace ingredient %d: %w", in.ID, err)
 	}
-	if rows == 0 {
-		return app.ErrNotFound
-	}
-	return nil
+	return found(rows)
 }
 
 // GetIngredient returns the ingredient with id, or app.ErrNotFound.
@@ -116,10 +113,7 @@ func (db *DB) DeleteIngredient(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("delete ingredient %d: %w", id, err)
 	}
-	if rows == 0 {
-		return app.ErrNotFound
-	}
-	return nil
+	return found(rows)
 }
 
 // containing returns a LIKE pattern, escaped with a backslash, that matches
