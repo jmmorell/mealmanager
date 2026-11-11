@@ -68,16 +68,16 @@ func TestScalingARecipeMultipliesTheQuantitiesButNotThoseToTaste(t *testing.T) {
 	}
 }
 
-func TestScaledQuantitiesAreRoundedToHundredths(t *testing.T) {
-	recipe := domain.Recipe{Servings: 3, Lines: []domain.IngredientLine{line(1, 100, domain.Gram)}}
+func TestScalingNeverRoundsAQuantityAwayToNothing(t *testing.T) {
+	recipe := domain.Recipe{Servings: 4, Lines: []domain.IngredientLine{line(1, 0.01, domain.Gram)}}
 
 	scaled, err := recipe.Scaled(1)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got := *scaled.Lines[0].Quantity; got != 33.33 {
-		t.Errorf("quantity = %v, want 33.33", got)
+	if got := *scaled.Lines[0].Quantity; got != 0.0025 {
+		t.Errorf("quantity = %v, want 0.0025", got)
 	}
 }
 

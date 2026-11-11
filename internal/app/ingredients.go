@@ -86,6 +86,9 @@ func (s *Service) ReplaceIngredient(ctx context.Context, id int64, in domain.Ing
 	if err != nil {
 		return domain.Ingredient{}, fmt.Errorf("replace ingredient %d: %w", id, err)
 	}
+	if _, err := s.db.GetIngredient(ctx, id); err != nil {
+		return domain.Ingredient{}, fmt.Errorf("replace ingredient %d: %w", id, err)
+	}
 	if err := s.checkNameFree(ctx, ingredient.Name, id); err != nil {
 		return domain.Ingredient{}, fmt.Errorf("replace ingredient %d: %w", id, err)
 	}

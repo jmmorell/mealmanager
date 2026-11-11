@@ -93,14 +93,8 @@ func recipeToAPI(detail app.RecipeDetail) api.Recipe {
 		Lines:       make([]api.IngredientLine, len(r.Lines)),
 		Steps:       r.Steps,
 	}
-	out.Allergens = make([]api.Allergen, len(detail.Allergens))
-	for i, a := range detail.Allergens {
-		out.Allergens[i] = api.Allergen(a)
-	}
-	out.AnimalSources = make([]api.AnimalSource, len(detail.AnimalSources))
-	for i, a := range detail.AnimalSources {
-		out.AnimalSources[i] = api.AnimalSource(a)
-	}
+	out.Allergens = convert[api.Allergen](detail.Allergens)
+	out.AnimalSources = convert[api.AnimalSource](detail.AnimalSources)
 	out.NutritionPerServing = nutritionToAPI(detail.Nutrition)
 	for i, line := range r.Lines {
 		out.Lines[i] = api.IngredientLine{

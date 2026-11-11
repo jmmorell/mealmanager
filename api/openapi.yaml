@@ -512,6 +512,20 @@ components:
         sugars: {type: number, format: double, minimum: 0}
         protein: {type: number, format: double, minimum: 0}
         salt: {type: number, format: double, minimum: 0}
+    NutritionFactsInput:
+      type: object
+      description: |
+        The EU nutrition label values per 100 g. Energy is in kcal, the rest in
+        grams. Send all seven, or leave `nutrition` out if they are unknown.
+      required: [energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt]
+      properties:
+        energy_kcal: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        fat: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        saturates: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        carbohydrate: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        sugars: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        protein: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        salt: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
     IngredientInput:
       type: object
       description: |
@@ -533,7 +547,7 @@ components:
           items:
             $ref: "#/components/schemas/AnimalSource"
         nutrition:
-          $ref: "#/components/schemas/NutritionFacts"
+          $ref: "#/components/schemas/NutritionFactsInput"
         density_g_per_ml:
           type: number
           format: double

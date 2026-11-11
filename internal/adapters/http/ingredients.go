@@ -8,7 +8,11 @@ import (
 )
 
 func (s *server) CreateIngredient(ctx context.Context, req api.CreateIngredientRequestObject) (api.CreateIngredientResponseObject, error) {
-	created, err := s.service.CreateIngredient(ctx, ingredientFromInput(*req.Body))
+	in, err := ingredientFromInput(*req.Body)
+	if err != nil {
+		return nil, err
+	}
+	created, err := s.service.CreateIngredient(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -24,7 +28,11 @@ func (s *server) GetIngredient(ctx context.Context, req api.GetIngredientRequest
 }
 
 func (s *server) ReplaceIngredient(ctx context.Context, req api.ReplaceIngredientRequestObject) (api.ReplaceIngredientResponseObject, error) {
-	replaced, err := s.service.ReplaceIngredient(ctx, req.Id, ingredientFromInput(*req.Body))
+	in, err := ingredientFromInput(*req.Body)
+	if err != nil {
+		return nil, err
+	}
+	replaced, err := s.service.ReplaceIngredient(ctx, req.Id, in)
 	if err != nil {
 		return nil, err
 	}
@@ -58,26 +66,53 @@ func deref[T any](p *T) T {
 	return *p
 }
 
-func ingredientFromInput(in api.IngredientInput) domain.Ingredient {
+// ingredientFromInput converts a request document. Nutrition values left out
+// are a fault in the document's shape, like a malformed body, so they are
+// reported here, before the domain checks the values.
+func ingredientFromInput(in api.IngredientInput) (domain.Ingredient, error) {
 	out := domain.Ingredient{
-		Name:        in.Name,
-		Density:     in.DensityGPerMl,
-		PieceWeight: in.PieceWeightG,
-	}
-	if in.Allergens != nil {
-		out.Allergens = make([]domain.Allergen, len(in.Allergens))
-		for i, a := range in.Allergens {
-			out.Allergens[i] = domain.Allergen(a)
-		}
-	}
-	if in.AnimalSources != nil {
-		out.AnimalSources = make([]domain.AnimalSource, len(in.AnimalSources))
-		for i, a := range in.AnimalSources {
-			out.AnimalSources[i] = domain.AnimalSource(a)
-		}
+		Name:          in.Name,
+		Allergens:     convert[domain.Allergen](in.Allergens),
+		AnimalSources: convert[domain.AnimalSource](in.AnimalSources),
+		Density:       in.DensityGPerMl,
+		PieceWeight:   in.PieceWeightG,
 	}
 	if n := in.Nutrition; n != nil {
+		var missing []domain.FieldError
+		value := func(field string, v *float64) float64 {
+			if v == nil {
+				missing = append(missing, domain.FieldError{Field: "nutrition." + field, Message: "is required with the other nutrition facts"})
+				return 0
+			}
+			return *v
+		}
 		out.Nutrition = &domain.NutritionFacts{
+			EnergyKcal:   value("energy_kcal", n.EnergyKcal),
+			Fat:          value("fat", n.Fat),
+			Saturates:    value("saturates", n.Saturates),
+			Carbohydrate: value("carbohydrate", n.Carbohydrate),
+			Sugars:       value("sugars", n.Sugars),
+			Protein:      value("protein", n.Protein),
+			Salt:         value("salt", n.Salt),
+		}
+		if len(missing) > 0 {
+			return domain.Ingredient{}, &domain.ValidationError{Fields: missing}
+		}
+	}
+	return out, nil
+}
+
+func ingredientToAPI(in domain.Ingredient) api.Ingredient {
+	out := api.Ingredient{
+		Id:            in.ID,
+		Name:          in.Name,
+		Allergens:     convert[api.Allergen](in.Allergens),
+		AnimalSources: convert[api.AnimalSource](in.AnimalSources),
+		DensityGPerMl: in.Density,
+		PieceWeightG:  in.PieceWeight,
+	}
+	if n := in.Nutrition; n != nil {
+		out.Nutrition = &api.NutritionFacts{
 			EnergyKcal: n.EnergyKcal, Fat: n.Fat, Saturates: n.Saturates,
 			Carbohydrate: n.Carbohydrate, Sugars: n.Sugars, Protein: n.Protein, Salt: n.Salt,
 		}
@@ -85,26 +120,15 @@ func ingredientFromInput(in api.IngredientInput) domain.Ingredient {
 	return out
 }
 
-func ingredientToAPI(in domain.Ingredient) api.Ingredient {
-	out := api.Ingredient{
-		Id:            in.ID,
-		Name:          in.Name,
-		Allergens:     make([]api.Allergen, len(in.Allergens)),
-		AnimalSources: make([]api.AnimalSource, len(in.AnimalSources)),
-		DensityGPerMl: in.Density,
-		PieceWeightG:  in.PieceWeight,
+// convert converts a list between the API's and the domain's string types. A
+// nil list, which means a field was left out, stays nil.
+func convert[To, From ~string](in []From) []To {
+	if in == nil {
+		return nil
 	}
-	for i, a := range in.Allergens {
-		out.Allergens[i] = api.Allergen(a)
-	}
-	for i, a := range in.AnimalSources {
-		out.AnimalSources[i] = api.AnimalSource(a)
-	}
-	if n := in.Nutrition; n != nil {
-		out.Nutrition = &api.NutritionFacts{
-			EnergyKcal: n.EnergyKcal, Fat: n.Fat, Saturates: n.Saturates,
-			Carbohydrate: n.Carbohydrate, Sugars: n.Sugars, Protein: n.Protein, Salt: n.Salt,
-		}
+	out := make([]To, len(in))
+	for i, v := range in {
+		out[i] = To(v)
 	}
 	return out
 }

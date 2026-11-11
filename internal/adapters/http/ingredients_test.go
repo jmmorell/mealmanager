@@ -280,3 +280,23 @@ func TestReplacingAMissingIngredientIsNotFound(t *testing.T) {
 	body := assertMatchesSpec(t, http.MethodPut, "/v1/ingredients/999", res)
 	assertProblem(t, res, body, http.StatusNotFound, "not_found")
 }
+
+func TestNutritionFactsNeedAllSevenValues(t *testing.T) {
+	res := newTestServer(t).doJSON(http.MethodPost, "/v1/ingredients",
+		`{"name": "Ceba", "allergens": [], "animal_sources": [], "nutrition": {"energy_kcal": 40}}`)
+
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/ingredients", res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "nutrition.fat", "nutrition.saturates", "nutrition.carbohydrate",
+		"nutrition.sugars", "nutrition.protein", "nutrition.salt")
+}
+
+func TestReplacingAMissingIngredientIsNotFoundEvenWithATakenName(t *testing.T) {
+	server := newTestServer(t)
+	server.createIngredientsNamed(t, "Ceba")
+
+	res := server.doJSON(http.MethodPut, "/v1/ingredients/999", `{"name": "Ceba", "allergens": [], "animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPut, "/v1/ingredients/999", res)
+	assertProblem(t, res, body, http.StatusNotFound, "not_found")
+}

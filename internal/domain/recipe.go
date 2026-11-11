@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -94,7 +95,8 @@ func NewRecipe(in Recipe) (Recipe, error) {
 }
 
 // Scaled returns the recipe for another number of servings, multiplying each
-// quantity, rounded to hundredths, and leaving lines to taste as they are.
+// quantity, to six significant figures so that it is never rounded away, and
+// leaving lines to taste as they are.
 func (r Recipe) Scaled(servings int) (Recipe, error) {
 	v := &validator{}
 	v.servings("servings", servings)
@@ -105,7 +107,7 @@ func (r Recipe) Scaled(servings int) (Recipe, error) {
 	lines := make([]IngredientLine, len(r.Lines))
 	for i, line := range r.Lines {
 		if !line.ToTaste() {
-			quantity := round(*line.Quantity * factor)
+			quantity := significant(*line.Quantity * factor)
 			line.Quantity = &quantity
 		}
 		lines[i] = line
@@ -169,4 +171,14 @@ func inOrder[T comparable](order []T, present map[T]bool) []T {
 		}
 	}
 	return result
+}
+
+// significant rounds v to six significant figures, which hides floating-point
+// noise such as 0.8999999999999999 without ever rounding v to zero.
+func significant(v float64) float64 {
+	rounded, err := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 6, 64), 64)
+	if err != nil {
+		return v
+	}
+	return rounded
 }
