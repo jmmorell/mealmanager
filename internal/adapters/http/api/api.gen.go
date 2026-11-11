@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,7 +19,92 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/oapi-codegen/runtime"
 )
+
+// Defines values for Allergen.
+const (
+	AllergenCelery                  Allergen = "celery"
+	AllergenCerealsContainingGluten Allergen = "cereals_containing_gluten"
+	AllergenCrustaceans             Allergen = "crustaceans"
+	AllergenEggs                    Allergen = "eggs"
+	AllergenFish                    Allergen = "fish"
+	AllergenLupin                   Allergen = "lupin"
+	AllergenMilk                    Allergen = "milk"
+	AllergenMolluscs                Allergen = "molluscs"
+	AllergenMustard                 Allergen = "mustard"
+	AllergenNuts                    Allergen = "nuts"
+	AllergenPeanuts                 Allergen = "peanuts"
+	AllergenSesame                  Allergen = "sesame"
+	AllergenSoybeans                Allergen = "soybeans"
+	AllergenSulphites               Allergen = "sulphites"
+)
+
+// Valid indicates whether the value is a known member of the Allergen enum.
+func (e Allergen) Valid() bool {
+	switch e {
+	case AllergenCelery:
+		return true
+	case AllergenCerealsContainingGluten:
+		return true
+	case AllergenCrustaceans:
+		return true
+	case AllergenEggs:
+		return true
+	case AllergenFish:
+		return true
+	case AllergenLupin:
+		return true
+	case AllergenMilk:
+		return true
+	case AllergenMolluscs:
+		return true
+	case AllergenMustard:
+		return true
+	case AllergenNuts:
+		return true
+	case AllergenPeanuts:
+		return true
+	case AllergenSesame:
+		return true
+	case AllergenSoybeans:
+		return true
+	case AllergenSulphites:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AnimalSource.
+const (
+	AnimalSourceDairy     AnimalSource = "dairy"
+	AnimalSourceEgg       AnimalSource = "egg"
+	AnimalSourceFish      AnimalSource = "fish"
+	AnimalSourceHoney     AnimalSource = "honey"
+	AnimalSourceMeat      AnimalSource = "meat"
+	AnimalSourceShellfish AnimalSource = "shellfish"
+)
+
+// Valid indicates whether the value is a known member of the AnimalSource enum.
+func (e AnimalSource) Valid() bool {
+	switch e {
+	case AnimalSourceDairy:
+		return true
+	case AnimalSourceEgg:
+		return true
+	case AnimalSourceFish:
+		return true
+	case AnimalSourceHoney:
+		return true
+	case AnimalSourceMeat:
+		return true
+	case AnimalSourceShellfish:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for HealthStatus.
 const (
@@ -34,6 +120,69 @@ func (e HealthStatus) Valid() bool {
 		return false
 	}
 }
+
+// Defines values for IncompleteLineReason.
+const (
+	NoNutrition   IncompleteLineReason = "no_nutrition"
+	NoPieceWeight IncompleteLineReason = "no_piece_weight"
+	NoQuantity    IncompleteLineReason = "no_quantity"
+)
+
+// Valid indicates whether the value is a known member of the IncompleteLineReason enum.
+func (e IncompleteLineReason) Valid() bool {
+	switch e {
+	case NoNutrition:
+		return true
+	case NoPieceWeight:
+		return true
+	case NoQuantity:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Unit.
+const (
+	Cup        Unit = "cup"
+	G          Unit = "g"
+	Kg         Unit = "kg"
+	L          Unit = "l"
+	Ml         Unit = "ml"
+	Piece      Unit = "piece"
+	Tablespoon Unit = "tablespoon"
+	Teaspoon   Unit = "teaspoon"
+)
+
+// Valid indicates whether the value is a known member of the Unit enum.
+func (e Unit) Valid() bool {
+	switch e {
+	case Cup:
+		return true
+	case G:
+		return true
+	case Kg:
+		return true
+	case L:
+		return true
+	case Ml:
+		return true
+	case Piece:
+		return true
+	case Tablespoon:
+		return true
+	case Teaspoon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Allergen One of the 14 allergens that EU law requires food to declare.
+type Allergen string
+
+// AnimalSource A kind of animal product an ingredient contains.
+type AnimalSource string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -53,6 +202,18 @@ type Health struct {
 // HealthStatus Always `ok`; an unhealthy service answers with a problem document instead.
 type HealthStatus string
 
+// IncompleteLine A line that does not count towards the nutrition: `no_quantity` for a
+// line to taste, `no_nutrition` when its ingredient has no nutrition facts,
+// and `no_piece_weight` for pieces of an ingredient without a piece weight.
+type IncompleteLine struct {
+	// Line The index of the line in `lines`.
+	Line   int                  `json:"line"`
+	Reason IncompleteLineReason `json:"reason"`
+}
+
+// IncompleteLineReason defines model for IncompleteLine.Reason.
+type IncompleteLineReason string
+
 // Info defines model for Info.
 type Info struct {
 	// Name The service name.
@@ -60,6 +221,161 @@ type Info struct {
 
 	// Version The tag or commit it was built from, or `dev` when built without that information.
 	Version string `json:"version"`
+}
+
+// Ingredient defines model for Ingredient.
+type Ingredient struct {
+	// Allergens In the order of the EU list, without repeats.
+	Allergens []Allergen `json:"allergens"`
+
+	// AnimalSources Empty when the ingredient is plant-based.
+	AnimalSources []AnimalSource `json:"animal_sources"`
+	DensityGPerMl *float64       `json:"density_g_per_ml,omitempty"`
+	Id            int64          `json:"id"`
+	Name          string         `json:"name"`
+
+	// Nutrition The EU nutrition label values per 100 g. Energy is in kcal, the rest in grams.
+	Nutrition    *NutritionFacts `json:"nutrition,omitempty"`
+	PieceWeightG *float64        `json:"piece_weight_g,omitempty"`
+}
+
+// IngredientInUseProblem defines model for IngredientInUseProblem.
+type IngredientInUseProblem struct {
+	// Code A stable, machine-readable error code. Branch on this rather than on `title` or `detail`.
+	Code string `json:"code"`
+
+	// Detail An explanation of this occurrence.
+	Detail *string `json:"detail,omitempty"`
+
+	// Errors The invalid fields, when the request failed validation.
+	Errors  *[]FieldError `json:"errors,omitempty"`
+	Recipes []RecipeUse   `json:"recipes"`
+
+	// Status The HTTP status code.
+	Status int `json:"status"`
+
+	// Title A short summary of the problem type.
+	Title string `json:"title"`
+
+	// Type A URI identifying the problem type; `about:blank` when `title` is the HTTP status phrase.
+	Type string `json:"type"`
+}
+
+// IngredientInput An ingredient as a client sends it. `allergens` and `animal_sources` are
+// sets: send `[]` for none, which for `animal_sources` means plant-based.
+type IngredientInput struct {
+	Allergens     []Allergen     `json:"allergens"`
+	AnimalSources []AnimalSource `json:"animal_sources"`
+
+	// DensityGPerMl Converts volumes to grams. Without it, recipes assume 1 g/ml.
+	DensityGPerMl *float64 `json:"density_g_per_ml,omitempty"`
+
+	// Name Unique in the catalogue, ignoring case and accents.
+	Name string `json:"name"`
+
+	// Nutrition The EU nutrition label values per 100 g. Energy is in kcal, the rest in
+	// grams. Send all seven, or leave `nutrition` out if they are unknown.
+	Nutrition *NutritionFactsInput `json:"nutrition,omitempty"`
+
+	// PieceWeightG The weight of one piece. Without it, recipes cannot count lines measured in pieces.
+	PieceWeightG *float64 `json:"piece_weight_g,omitempty"`
+}
+
+// IngredientLine defines model for IngredientLine.
+type IngredientLine struct {
+	IngredientId   int64    `json:"ingredient_id"`
+	IngredientName string   `json:"ingredient_name"`
+	Note           *string  `json:"note,omitempty"`
+	Quantity       *float64 `json:"quantity,omitempty"`
+
+	// Unit How a line measures its quantity: grams, kilograms, millilitres, litres,
+	// tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
+	Unit *Unit `json:"unit,omitempty"`
+}
+
+// IngredientLineInput How much of one ingredient a recipe needs. Leave out both `quantity` and
+// `unit` for an amount to taste.
+type IngredientLineInput struct {
+	IngredientId int64 `json:"ingredient_id"`
+
+	// Note How to prepare it, such as "finely chopped".
+	Note     *string  `json:"note,omitempty"`
+	Quantity *float64 `json:"quantity,omitempty"`
+
+	// Unit How a line measures its quantity: grams, kilograms, millilitres, litres,
+	// tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
+	Unit *Unit `json:"unit,omitempty"`
+}
+
+// IngredientList defines model for IngredientList.
+type IngredientList struct {
+	Items []Ingredient `json:"items"`
+
+	// Total How many ingredients match, across all pages.
+	Total int `json:"total"`
+}
+
+// IngredientNameTakenProblem defines model for IngredientNameTakenProblem.
+type IngredientNameTakenProblem struct {
+	// Code A stable, machine-readable error code. Branch on this rather than on `title` or `detail`.
+	Code string `json:"code"`
+
+	// Detail An explanation of this occurrence.
+	Detail *string `json:"detail,omitempty"`
+
+	// Errors The invalid fields, when the request failed validation.
+	Errors     *[]FieldError `json:"errors,omitempty"`
+	Ingredient Ingredient    `json:"ingredient"`
+
+	// Status The HTTP status code.
+	Status int `json:"status"`
+
+	// Title A short summary of the problem type.
+	Title string `json:"title"`
+
+	// Type A URI identifying the problem type; `about:blank` when `title` is the HTTP status phrase.
+	Type string `json:"type"`
+}
+
+// NutritionFacts The EU nutrition label values per 100 g. Energy is in kcal, the rest in grams.
+type NutritionFacts struct {
+	Carbohydrate float64 `json:"carbohydrate"`
+	EnergyKcal   float64 `json:"energy_kcal"`
+	Fat          float64 `json:"fat"`
+	Protein      float64 `json:"protein"`
+	Salt         float64 `json:"salt"`
+	Saturates    float64 `json:"saturates"`
+	Sugars       float64 `json:"sugars"`
+}
+
+// NutritionFactsInput The EU nutrition label values per 100 g. Energy is in kcal, the rest in
+// grams. Send all seven, or leave `nutrition` out if they are unknown.
+type NutritionFactsInput struct {
+	Carbohydrate *float64 `json:"carbohydrate"`
+	EnergyKcal   *float64 `json:"energy_kcal"`
+	Fat          *float64 `json:"fat"`
+	Protein      *float64 `json:"protein"`
+	Salt         *float64 `json:"salt"`
+	Saturates    *float64 `json:"saturates"`
+	Sugars       *float64 `json:"sugars"`
+}
+
+// NutritionPerServing The nutrition of one serving, rounded to hundredths, over the lines that
+// count. Energy is in kcal and kJ, the rest in grams. Unless `complete`,
+// it leaves out `incomplete_lines` and is lower than the real value.
+type NutritionPerServing struct {
+	Carbohydrate float64 `json:"carbohydrate"`
+
+	// Complete Whether every line counts.
+	Complete        bool             `json:"complete"`
+	EnergyKcal      float64          `json:"energy_kcal"`
+	EnergyKj        float64          `json:"energy_kj"`
+	Fat             float64          `json:"fat"`
+	IncompleteLines []IncompleteLine `json:"incomplete_lines"`
+	Protein         float64          `json:"protein"`
+	Salt            float64          `json:"salt"`
+	Saturates       float64          `json:"saturates"`
+	Sugars          float64          `json:"sugars"`
 }
 
 // Problem An RFC 9457 problem document.
@@ -83,14 +399,151 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// Recipe A stored recipe with the values computed from its ingredients, which
+// always reflect the current catalogue.
+type Recipe struct {
+	// Allergens The allergens of all its ingredients, including those to taste, in the order of the EU list.
+	Allergens []Allergen `json:"allergens"`
+
+	// AnimalSources The animal sources of all its ingredients. Empty when the recipe is plant-based.
+	AnimalSources []AnimalSource   `json:"animal_sources"`
+	CookMinutes   *int             `json:"cook_minutes,omitempty"`
+	Description   *string          `json:"description,omitempty"`
+	Id            int64            `json:"id"`
+	Lines         []IngredientLine `json:"lines"`
+	Name          string           `json:"name"`
+
+	// NutritionPerServing The nutrition of one serving, rounded to hundredths, over the lines that
+	// count. Energy is in kcal and kJ, the rest in grams. Unless `complete`,
+	// it leaves out `incomplete_lines` and is lower than the real value.
+	NutritionPerServing NutritionPerServing `json:"nutrition_per_serving"`
+	PrepMinutes         *int                `json:"prep_minutes,omitempty"`
+	Servings            int                 `json:"servings"`
+	Source              *string             `json:"source,omitempty"`
+	Steps               []string            `json:"steps"`
+}
+
+// RecipeInput A recipe as a client sends it. The same ingredient may appear on several lines.
+type RecipeInput struct {
+	CookMinutes *int                  `json:"cook_minutes,omitempty"`
+	Description *string               `json:"description,omitempty"`
+	Lines       []IngredientLineInput `json:"lines"`
+	Name        string                `json:"name"`
+	PrepMinutes *int                  `json:"prep_minutes,omitempty"`
+	Servings    int                   `json:"servings"`
+
+	// Source Where the recipe comes from, such as a book or a URL.
+	Source *string `json:"source,omitempty"`
+
+	// Steps The steps, in order.
+	Steps []string `json:"steps"`
+}
+
+// RecipeList defines model for RecipeList.
+type RecipeList struct {
+	Items []RecipeSummary `json:"items"`
+
+	// Total How many recipes match, across all pages.
+	Total int `json:"total"`
+}
+
+// RecipeSummary defines model for RecipeSummary.
+type RecipeSummary struct {
+	Id       int64  `json:"id"`
+	Name     string `json:"name"`
+	Servings int    `json:"servings"`
+}
+
+// RecipeUse A recipe that uses an ingredient.
+type RecipeUse struct {
+	// Deleted Whether the recipe is deleted; restore it to change it.
+	Deleted bool   `json:"deleted"`
+	Id      int64  `json:"id"`
+	Name    string `json:"name"`
+}
+
+// Unit How a line measures its quantity: grams, kilograms, millilitres, litres,
+// tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
+type Unit string
+
+// Id defines model for Id.
+type Id = int64
+
+// Limit defines model for Limit.
+type Limit = int
+
+// Name defines model for Name.
+type Name = string
+
+// Offset defines model for Offset.
+type Offset = int
+
+// IngredientInUse defines model for IngredientInUse.
+type IngredientInUse = IngredientInUseProblem
+
+// IngredientNameTaken defines model for IngredientNameTaken.
+type IngredientNameTaken = IngredientNameTakenProblem
+
 // InternalError An RFC 9457 problem document.
 type InternalError = Problem
+
+// InvalidRequest An RFC 9457 problem document.
+type InvalidRequest = Problem
+
+// NotFound An RFC 9457 problem document.
+type NotFound = Problem
 
 // ServiceUnavailable An RFC 9457 problem document.
 type ServiceUnavailable = Problem
 
 // Unauthorized An RFC 9457 problem document.
 type Unauthorized = Problem
+
+// ListIngredientsParams defines parameters for ListIngredients.
+type ListIngredientsParams struct {
+	// Name Only names containing this fragment, ignoring case and accents.
+	Name *Name `form:"name,omitempty" json:"name,omitempty"`
+
+	// Limit The page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset How many matches to skip.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListRecipesParams defines parameters for ListRecipes.
+type ListRecipesParams struct {
+	// Name Only names containing this fragment, ignoring case and accents.
+	Name *Name `form:"name,omitempty" json:"name,omitempty"`
+
+	// Deleted List only the deleted recipes, to find one to restore, instead of the others.
+	Deleted *bool `form:"deleted,omitempty" json:"deleted,omitempty"`
+
+	// Limit The page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset How many matches to skip.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetRecipeParams defines parameters for GetRecipe.
+type GetRecipeParams struct {
+	// Servings Scale the quantities to this number of servings. Lines to taste and
+	// the nutrition per serving stay the same; the stored recipe does not change.
+	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
+}
+
+// CreateIngredientJSONRequestBody defines body for CreateIngredient for application/json ContentType.
+type CreateIngredientJSONRequestBody = IngredientInput
+
+// ReplaceIngredientJSONRequestBody defines body for ReplaceIngredient for application/json ContentType.
+type ReplaceIngredientJSONRequestBody = IngredientInput
+
+// CreateRecipeJSONRequestBody defines body for CreateRecipe for application/json ContentType.
+type CreateRecipeJSONRequestBody = RecipeInput
+
+// ReplaceRecipeJSONRequestBody defines body for ReplaceRecipe for application/json ContentType.
+type ReplaceRecipeJSONRequestBody = RecipeInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -100,6 +553,39 @@ type ServerInterface interface {
 	// GetInfo Get the service name and version
 	// (GET /v1/info)
 	GetInfo(w http.ResponseWriter, r *http.Request)
+	// ListIngredients List or search ingredients
+	// (GET /v1/ingredients)
+	ListIngredients(w http.ResponseWriter, r *http.Request, params ListIngredientsParams)
+	// CreateIngredient Add an ingredient to the catalogue
+	// (POST /v1/ingredients)
+	CreateIngredient(w http.ResponseWriter, r *http.Request)
+	// DeleteIngredient Delete an ingredient
+	// (DELETE /v1/ingredients/{id})
+	DeleteIngredient(w http.ResponseWriter, r *http.Request, id Id)
+	// GetIngredient Get an ingredient
+	// (GET /v1/ingredients/{id})
+	GetIngredient(w http.ResponseWriter, r *http.Request, id Id)
+	// ReplaceIngredient Replace an ingredient's description
+	// (PUT /v1/ingredients/{id})
+	ReplaceIngredient(w http.ResponseWriter, r *http.Request, id Id)
+	// ListRecipes List or search recipes
+	// (GET /v1/recipes)
+	ListRecipes(w http.ResponseWriter, r *http.Request, params ListRecipesParams)
+	// CreateRecipe Add a recipe
+	// (POST /v1/recipes)
+	CreateRecipe(w http.ResponseWriter, r *http.Request)
+	// DeleteRecipe Delete a recipe
+	// (DELETE /v1/recipes/{id})
+	DeleteRecipe(w http.ResponseWriter, r *http.Request, id Id)
+	// GetRecipe Get a recipe
+	// (GET /v1/recipes/{id})
+	GetRecipe(w http.ResponseWriter, r *http.Request, id Id, params GetRecipeParams)
+	// ReplaceRecipe Replace a recipe as a whole
+	// (PUT /v1/recipes/{id})
+	ReplaceRecipe(w http.ResponseWriter, r *http.Request, id Id)
+	// RestoreRecipe Restore a deleted recipe
+	// (POST /v1/recipes/{id}/restore)
+	RestoreRecipe(w http.ResponseWriter, r *http.Request, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -130,6 +616,363 @@ func (siw *ServerInterfaceWrapper) GetInfo(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetInfo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIngredients operation middleware
+func (siw *ServerInterfaceWrapper) ListIngredients(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIngredientsParams
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIngredients(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIngredient operation middleware
+func (siw *ServerInterfaceWrapper) CreateIngredient(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIngredient(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteIngredient operation middleware
+func (siw *ServerInterfaceWrapper) DeleteIngredient(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteIngredient(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIngredient operation middleware
+func (siw *ServerInterfaceWrapper) GetIngredient(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIngredient(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceIngredient operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceIngredient(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceIngredient(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRecipes operation middleware
+func (siw *ServerInterfaceWrapper) ListRecipes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRecipesParams
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "deleted", r.URL.Query(), &params.Deleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecipes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRecipe operation middleware
+func (siw *ServerInterfaceWrapper) CreateRecipe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRecipe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRecipe operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRecipe(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRecipe operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRecipeParams
+
+	// ------------- Optional query parameter "servings" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "servings", r.URL.Query(), &params.Servings, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "servings"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "servings", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecipe(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceRecipe operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceRecipe(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreRecipe operation middleware
+func (siw *ServerInterfaceWrapper) RestoreRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreRecipe(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -261,11 +1104,30 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/info", wrapper.GetInfo)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ingredients", wrapper.ListIngredients)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ingredients", wrapper.CreateIngredient)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/ingredients/{id}", wrapper.DeleteIngredient)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ingredients/{id}", wrapper.GetIngredient)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ingredients/{id}", wrapper.ReplaceIngredient)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/recipes", wrapper.ListRecipes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/recipes", wrapper.CreateRecipe)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/recipes/{id}", wrapper.DeleteRecipe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/recipes/{id}", wrapper.GetRecipe)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/recipes/{id}", wrapper.ReplaceRecipe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/recipes/{id}/restore", wrapper.RestoreRecipe)
 
 	return m
 }
 
+type IngredientInUseApplicationProblemPlusJSONResponse IngredientInUseProblem
+
+type IngredientNameTakenApplicationProblemPlusJSONResponse IngredientNameTakenProblem
+
 type InternalErrorApplicationProblemPlusJSONResponse Problem
+
+type InvalidRequestApplicationProblemPlusJSONResponse Problem
+
+type NotFoundApplicationProblemPlusJSONResponse Problem
 
 type ServiceUnavailableApplicationProblemPlusJSONResponse Problem
 
@@ -387,6 +1249,954 @@ func (response GetInfo500ApplicationProblemPlusJSONResponse) VisitGetInfoRespons
 	return err
 }
 
+type ListIngredientsRequestObject struct {
+	Params ListIngredientsParams
+}
+
+type ListIngredientsResponseObject interface {
+	VisitListIngredientsResponse(w http.ResponseWriter) error
+}
+
+type ListIngredients200JSONResponse IngredientList
+
+func (response ListIngredients200JSONResponse) VisitListIngredientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngredients400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListIngredients400ApplicationProblemPlusJSONResponse) VisitListIngredientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngredients401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListIngredients401ApplicationProblemPlusJSONResponse) VisitListIngredientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngredients500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListIngredients500ApplicationProblemPlusJSONResponse) VisitListIngredientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIngredientRequestObject struct {
+	Body *CreateIngredientJSONRequestBody
+}
+
+type CreateIngredientResponseObject interface {
+	VisitCreateIngredientResponse(w http.ResponseWriter) error
+}
+
+type CreateIngredient201JSONResponse Ingredient
+
+func (response CreateIngredient201JSONResponse) VisitCreateIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIngredient400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateIngredient400ApplicationProblemPlusJSONResponse) VisitCreateIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIngredient401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateIngredient401ApplicationProblemPlusJSONResponse) VisitCreateIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIngredient409ApplicationProblemPlusJSONResponse struct {
+	IngredientNameTakenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateIngredient409ApplicationProblemPlusJSONResponse) VisitCreateIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIngredient500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateIngredient500ApplicationProblemPlusJSONResponse) VisitCreateIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIngredientRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DeleteIngredientResponseObject interface {
+	VisitDeleteIngredientResponse(w http.ResponseWriter) error
+}
+
+type DeleteIngredient204Response struct {
+}
+
+func (response DeleteIngredient204Response) VisitDeleteIngredientResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteIngredient400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteIngredient400ApplicationProblemPlusJSONResponse) VisitDeleteIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIngredient401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteIngredient401ApplicationProblemPlusJSONResponse) VisitDeleteIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIngredient404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteIngredient404ApplicationProblemPlusJSONResponse) VisitDeleteIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIngredient409ApplicationProblemPlusJSONResponse struct {
+	IngredientInUseApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteIngredient409ApplicationProblemPlusJSONResponse) VisitDeleteIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIngredient500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteIngredient500ApplicationProblemPlusJSONResponse) VisitDeleteIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngredientRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetIngredientResponseObject interface {
+	VisitGetIngredientResponse(w http.ResponseWriter) error
+}
+
+type GetIngredient200JSONResponse Ingredient
+
+func (response GetIngredient200JSONResponse) VisitGetIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngredient400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngredient400ApplicationProblemPlusJSONResponse) VisitGetIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngredient401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngredient401ApplicationProblemPlusJSONResponse) VisitGetIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngredient404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngredient404ApplicationProblemPlusJSONResponse) VisitGetIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngredient500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngredient500ApplicationProblemPlusJSONResponse) VisitGetIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredientRequestObject struct {
+	Id   Id `json:"id"`
+	Body *ReplaceIngredientJSONRequestBody
+}
+
+type ReplaceIngredientResponseObject interface {
+	VisitReplaceIngredientResponse(w http.ResponseWriter) error
+}
+
+type ReplaceIngredient200JSONResponse Ingredient
+
+func (response ReplaceIngredient200JSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient400ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient401ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient404ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient409ApplicationProblemPlusJSONResponse struct {
+	IngredientNameTakenApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient409ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceIngredient500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceIngredient500ApplicationProblemPlusJSONResponse) VisitReplaceIngredientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipesRequestObject struct {
+	Params ListRecipesParams
+}
+
+type ListRecipesResponseObject interface {
+	VisitListRecipesResponse(w http.ResponseWriter) error
+}
+
+type ListRecipes200JSONResponse RecipeList
+
+func (response ListRecipes200JSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipes400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListRecipes400ApplicationProblemPlusJSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListRecipes401ApplicationProblemPlusJSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipes500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListRecipes500ApplicationProblemPlusJSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipeRequestObject struct {
+	Body *CreateRecipeJSONRequestBody
+}
+
+type CreateRecipeResponseObject interface {
+	VisitCreateRecipeResponse(w http.ResponseWriter) error
+}
+
+type CreateRecipe201JSONResponse Recipe
+
+func (response CreateRecipe201JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRecipe400ApplicationProblemPlusJSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRecipe401ApplicationProblemPlusJSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateRecipe500ApplicationProblemPlusJSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRecipeRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DeleteRecipeResponseObject interface {
+	VisitDeleteRecipeResponse(w http.ResponseWriter) error
+}
+
+type DeleteRecipe204Response struct {
+}
+
+func (response DeleteRecipe204Response) VisitDeleteRecipeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRecipe400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteRecipe400ApplicationProblemPlusJSONResponse) VisitDeleteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRecipe401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteRecipe401ApplicationProblemPlusJSONResponse) VisitDeleteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRecipe404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteRecipe404ApplicationProblemPlusJSONResponse) VisitDeleteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRecipe500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteRecipe500ApplicationProblemPlusJSONResponse) VisitDeleteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeRequestObject struct {
+	Id     Id `json:"id"`
+	Params GetRecipeParams
+}
+
+type GetRecipeResponseObject interface {
+	VisitGetRecipeResponse(w http.ResponseWriter) error
+}
+
+type GetRecipe200JSONResponse Recipe
+
+func (response GetRecipe200JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe400ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe401ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe404ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetRecipe500ApplicationProblemPlusJSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRecipeRequestObject struct {
+	Id   Id `json:"id"`
+	Body *ReplaceRecipeJSONRequestBody
+}
+
+type ReplaceRecipeResponseObject interface {
+	VisitReplaceRecipeResponse(w http.ResponseWriter) error
+}
+
+type ReplaceRecipe200JSONResponse Recipe
+
+func (response ReplaceRecipe200JSONResponse) VisitReplaceRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRecipe400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceRecipe400ApplicationProblemPlusJSONResponse) VisitReplaceRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRecipe401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceRecipe401ApplicationProblemPlusJSONResponse) VisitReplaceRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRecipe404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceRecipe404ApplicationProblemPlusJSONResponse) VisitReplaceRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRecipe500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceRecipe500ApplicationProblemPlusJSONResponse) VisitReplaceRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreRecipeRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type RestoreRecipeResponseObject interface {
+	VisitRestoreRecipeResponse(w http.ResponseWriter) error
+}
+
+type RestoreRecipe204Response struct {
+}
+
+func (response RestoreRecipe204Response) VisitRestoreRecipeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RestoreRecipe400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreRecipe400ApplicationProblemPlusJSONResponse) VisitRestoreRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreRecipe401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreRecipe401ApplicationProblemPlusJSONResponse) VisitRestoreRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreRecipe404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreRecipe404ApplicationProblemPlusJSONResponse) VisitRestoreRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreRecipe500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreRecipe500ApplicationProblemPlusJSONResponse) VisitRestoreRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Check that the service can reach its database
@@ -395,6 +2205,39 @@ type StrictServerInterface interface {
 	// GetInfo Get the service name and version
 	// (GET /v1/info)
 	GetInfo(ctx context.Context, request GetInfoRequestObject) (GetInfoResponseObject, error)
+	// ListIngredients List or search ingredients
+	// (GET /v1/ingredients)
+	ListIngredients(ctx context.Context, request ListIngredientsRequestObject) (ListIngredientsResponseObject, error)
+	// CreateIngredient Add an ingredient to the catalogue
+	// (POST /v1/ingredients)
+	CreateIngredient(ctx context.Context, request CreateIngredientRequestObject) (CreateIngredientResponseObject, error)
+	// DeleteIngredient Delete an ingredient
+	// (DELETE /v1/ingredients/{id})
+	DeleteIngredient(ctx context.Context, request DeleteIngredientRequestObject) (DeleteIngredientResponseObject, error)
+	// GetIngredient Get an ingredient
+	// (GET /v1/ingredients/{id})
+	GetIngredient(ctx context.Context, request GetIngredientRequestObject) (GetIngredientResponseObject, error)
+	// ReplaceIngredient Replace an ingredient's description
+	// (PUT /v1/ingredients/{id})
+	ReplaceIngredient(ctx context.Context, request ReplaceIngredientRequestObject) (ReplaceIngredientResponseObject, error)
+	// ListRecipes List or search recipes
+	// (GET /v1/recipes)
+	ListRecipes(ctx context.Context, request ListRecipesRequestObject) (ListRecipesResponseObject, error)
+	// CreateRecipe Add a recipe
+	// (POST /v1/recipes)
+	CreateRecipe(ctx context.Context, request CreateRecipeRequestObject) (CreateRecipeResponseObject, error)
+	// DeleteRecipe Delete a recipe
+	// (DELETE /v1/recipes/{id})
+	DeleteRecipe(ctx context.Context, request DeleteRecipeRequestObject) (DeleteRecipeResponseObject, error)
+	// GetRecipe Get a recipe
+	// (GET /v1/recipes/{id})
+	GetRecipe(ctx context.Context, request GetRecipeRequestObject) (GetRecipeResponseObject, error)
+	// ReplaceRecipe Replace a recipe as a whole
+	// (PUT /v1/recipes/{id})
+	ReplaceRecipe(ctx context.Context, request ReplaceRecipeRequestObject) (ReplaceRecipeResponseObject, error)
+	// RestoreRecipe Restore a deleted recipe
+	// (POST /v1/recipes/{id}/restore)
+	RestoreRecipe(ctx context.Context, request RestoreRecipeRequestObject) (RestoreRecipeResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -484,38 +2327,401 @@ func (sh *strictHandler) GetInfo(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListIngredients operation middleware
+func (sh *strictHandler) ListIngredients(w http.ResponseWriter, r *http.Request, params ListIngredientsParams) {
+	var request ListIngredientsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListIngredients(ctx, request.(ListIngredientsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIngredients")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIngredientsResponseObject); ok {
+		if err := validResponse.VisitListIngredientsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIngredient operation middleware
+func (sh *strictHandler) CreateIngredient(w http.ResponseWriter, r *http.Request) {
+	var request CreateIngredientRequestObject
+
+	var body CreateIngredientJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateIngredient(ctx, request.(CreateIngredientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIngredient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIngredientResponseObject); ok {
+		if err := validResponse.VisitCreateIngredientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteIngredient operation middleware
+func (sh *strictHandler) DeleteIngredient(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DeleteIngredientRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteIngredient(ctx, request.(DeleteIngredientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteIngredient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteIngredientResponseObject); ok {
+		if err := validResponse.VisitDeleteIngredientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIngredient operation middleware
+func (sh *strictHandler) GetIngredient(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetIngredientRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetIngredient(ctx, request.(GetIngredientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIngredient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIngredientResponseObject); ok {
+		if err := validResponse.VisitGetIngredientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceIngredient operation middleware
+func (sh *strictHandler) ReplaceIngredient(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ReplaceIngredientRequestObject
+
+	request.Id = id
+
+	var body ReplaceIngredientJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceIngredient(ctx, request.(ReplaceIngredientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceIngredient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceIngredientResponseObject); ok {
+		if err := validResponse.VisitReplaceIngredientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRecipes operation middleware
+func (sh *strictHandler) ListRecipes(w http.ResponseWriter, r *http.Request, params ListRecipesParams) {
+	var request ListRecipesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRecipes(ctx, request.(ListRecipesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecipes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRecipesResponseObject); ok {
+		if err := validResponse.VisitListRecipesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRecipe operation middleware
+func (sh *strictHandler) CreateRecipe(w http.ResponseWriter, r *http.Request) {
+	var request CreateRecipeRequestObject
+
+	var body CreateRecipeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateRecipe(ctx, request.(CreateRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRecipeResponseObject); ok {
+		if err := validResponse.VisitCreateRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRecipe operation middleware
+func (sh *strictHandler) DeleteRecipe(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DeleteRecipeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteRecipe(ctx, request.(DeleteRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRecipeResponseObject); ok {
+		if err := validResponse.VisitDeleteRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipe operation middleware
+func (sh *strictHandler) GetRecipe(w http.ResponseWriter, r *http.Request, id Id, params GetRecipeParams) {
+	var request GetRecipeRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRecipe(ctx, request.(GetRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecipeResponseObject); ok {
+		if err := validResponse.VisitGetRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceRecipe operation middleware
+func (sh *strictHandler) ReplaceRecipe(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ReplaceRecipeRequestObject
+
+	request.Id = id
+
+	var body ReplaceRecipeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceRecipe(ctx, request.(ReplaceRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceRecipeResponseObject); ok {
+		if err := validResponse.VisitReplaceRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreRecipe operation middleware
+func (sh *strictHandler) RestoreRecipe(w http.ResponseWriter, r *http.Request, id Id) {
+	var request RestoreRecipeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreRecipe(ctx, request.(RestoreRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreRecipeResponseObject); ok {
+		if err := validResponse.VisitRestoreRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

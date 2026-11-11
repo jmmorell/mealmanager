@@ -27,11 +27,8 @@ func New(deps Deps) (http.Handler, error) {
 
 	mux := http.NewServeMux()
 	strict := api.NewStrictHandlerWithOptions(&server{service: deps.Service}, nil, api.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc: writeInvalidRequest,
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			loggerFrom(r.Context()).ErrorContext(r.Context(), "handler failed", "error", err)
-			writeInternalError(w)
-		},
+		RequestErrorHandlerFunc:  writeInvalidRequest,
+		ResponseErrorHandlerFunc: writeError,
 	})
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
 		BaseRouter:       mux,

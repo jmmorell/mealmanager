@@ -24,6 +24,10 @@ security:
 tags:
   - name: service
     description: Operational information about the running service.
+  - name: ingredients
+    description: The shared catalogue of ingredients that recipes refer to.
+  - name: recipes
+    description: Recipes, built from ingredients of the catalogue.
 paths:
   /healthz:
     get:
@@ -65,7 +69,302 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
+  /v1/ingredients:
+    get:
+      operationId: listIngredients
+      summary: List or search ingredients
+      description: Sorted by name, ignoring case and accents.
+      tags: [ingredients]
+      parameters:
+        - $ref: "#/components/parameters/Name"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: A page of ingredients.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createIngredient
+      summary: Add an ingredient to the catalogue
+      tags: [ingredients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngredientInput"
+      responses:
+        "201":
+          description: The stored ingredient.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/IngredientNameTaken"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/ingredients/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getIngredient
+      summary: Get an ingredient
+      tags: [ingredients]
+      responses:
+        "200":
+          description: The ingredient.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: replaceIngredient
+      summary: Replace an ingredient's description
+      description: Every recipe that uses the ingredient sees the change at once.
+      tags: [ingredients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngredientInput"
+      responses:
+        "200":
+          description: The stored ingredient.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IngredientNameTaken"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteIngredient
+      summary: Delete an ingredient
+      description: Only an ingredient that no recipe uses, deleted recipes included, can be deleted.
+      tags: [ingredients]
+      responses:
+        "204":
+          description: The ingredient is deleted.
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/IngredientInUse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/recipes:
+    get:
+      operationId: listRecipes
+      summary: List or search recipes
+      description: Sorted by name, ignoring case and accents. Get a recipe for its full detail.
+      tags: [recipes]
+      parameters:
+        - $ref: "#/components/parameters/Name"
+        - name: deleted
+          in: query
+          description: List only the deleted recipes, to find one to restore, instead of the others.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: A page of recipes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createRecipe
+      summary: Add a recipe
+      tags: [recipes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeInput"
+      responses:
+        "201":
+          description: The stored recipe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/recipes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getRecipe
+      summary: Get a recipe
+      tags: [recipes]
+      parameters:
+        - name: servings
+          in: query
+          description: |
+            Scale the quantities to this number of servings. Lines to taste and
+            the nutrition per serving stay the same; the stored recipe does not change.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        "200":
+          description: The recipe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: replaceRecipe
+      summary: Replace a recipe as a whole
+      description: Send every field, lines and steps included; fields left out are removed.
+      tags: [recipes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeInput"
+      responses:
+        "200":
+          description: The stored recipe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteRecipe
+      summary: Delete a recipe
+      description: |
+        The recipe is kept, and can be restored; until then it answers as if it
+        did not exist, and is listed only with `deleted=true`.
+      tags: [recipes]
+      responses:
+        "204":
+          description: The recipe is deleted.
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/recipes/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: restoreRecipe
+      summary: Restore a deleted recipe
+      description: Restoring a recipe that is not deleted changes nothing, so retries are safe.
+      tags: [recipes]
+      responses:
+        "204":
+          description: The recipe is restored.
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
+  parameters:
+    Name:
+      name: name
+      in: query
+      description: Only names containing this fragment, ignoring case and accents.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      description: The page size.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      description: How many matches to skip.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Id:
+      name: id
+      in: path
+      required: true
+      description: The resource identifier.
+      schema:
+        type: integer
+        format: int64
   securitySchemes:
     bearerAuth:
       type: http
@@ -87,6 +386,34 @@ components:
             errors:
               - field: name
                 message: must not be empty
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: not_found
+            detail: The resource does not exist.
+    IngredientNameTaken:
+      description: |
+        Another ingredient has the same name, ignoring case and accents. Code
+        `ingredient_name_taken`; `ingredient` is the existing one, to reuse.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/IngredientNameTakenProblem"
+    IngredientInUse:
+      description: |
+        Recipes use the ingredient, so it cannot be deleted. Code
+        `ingredient_in_use`; `recipes` lists them, deleted ones included.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/IngredientInUseProblem"
     Unauthorized:
       description: The API key is missing or invalid.
       headers:
@@ -150,6 +477,314 @@ components:
         version:
           type: string
           description: The tag or commit it was built from, or `dev` when built without that information.
+    Allergen:
+      type: string
+      description: One of the 14 allergens that EU law requires food to declare.
+      enum:
+        - cereals_containing_gluten
+        - crustaceans
+        - eggs
+        - fish
+        - peanuts
+        - soybeans
+        - milk
+        - nuts
+        - celery
+        - mustard
+        - sesame
+        - sulphites
+        - lupin
+        - molluscs
+    AnimalSource:
+      type: string
+      description: A kind of animal product an ingredient contains.
+      enum: [meat, fish, shellfish, dairy, egg, honey]
+    NutritionFacts:
+      type: object
+      additionalProperties: false
+      description: The EU nutrition label values per 100 g. Energy is in kcal, the rest in grams.
+      required: [energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt]
+      properties:
+        energy_kcal: {type: number, format: double, minimum: 0}
+        fat: {type: number, format: double, minimum: 0}
+        saturates: {type: number, format: double, minimum: 0}
+        carbohydrate: {type: number, format: double, minimum: 0}
+        sugars: {type: number, format: double, minimum: 0}
+        protein: {type: number, format: double, minimum: 0}
+        salt: {type: number, format: double, minimum: 0}
+    NutritionFactsInput:
+      type: object
+      description: |
+        The EU nutrition label values per 100 g. Energy is in kcal, the rest in
+        grams. Send all seven, or leave `nutrition` out if they are unknown.
+      required: [energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt]
+      properties:
+        energy_kcal: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        fat: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        saturates: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        carbohydrate: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        sugars: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        protein: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        salt: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+    IngredientInput:
+      type: object
+      description: |
+        An ingredient as a client sends it. `allergens` and `animal_sources` are
+        sets: send `[]` for none, which for `animal_sources` means plant-based.
+      required: [name, allergens, animal_sources]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Unique in the catalogue, ignoring case and accents.
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        animal_sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnimalSource"
+        nutrition:
+          $ref: "#/components/schemas/NutritionFactsInput"
+        density_g_per_ml:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          description: Converts volumes to grams. Without it, recipes assume 1 g/ml.
+        piece_weight_g:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          description: The weight of one piece. Without it, recipes cannot count lines measured in pieces.
+    Ingredient:
+      type: object
+      additionalProperties: false
+      required: [id, name, allergens, animal_sources]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        allergens:
+          type: array
+          description: In the order of the EU list, without repeats.
+          items:
+            $ref: "#/components/schemas/Allergen"
+        animal_sources:
+          type: array
+          description: Empty when the ingredient is plant-based.
+          items:
+            $ref: "#/components/schemas/AnimalSource"
+        nutrition:
+          $ref: "#/components/schemas/NutritionFacts"
+        density_g_per_ml:
+          type: number
+          format: double
+        piece_weight_g:
+          type: number
+          format: double
+    IngredientList:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ingredient"
+        total:
+          type: integer
+          description: How many ingredients match, across all pages.
+    Unit:
+      type: string
+      description: |
+        How a line measures its quantity: grams, kilograms, millilitres, litres,
+        tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
+      enum: [g, kg, ml, l, tablespoon, teaspoon, cup, piece]
+    IngredientLineInput:
+      type: object
+      description: |
+        How much of one ingredient a recipe needs. Leave out both `quantity` and
+        `unit` for an amount to taste.
+      required: [ingredient_id]
+      properties:
+        ingredient_id:
+          type: integer
+          format: int64
+        quantity:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+        unit:
+          $ref: "#/components/schemas/Unit"
+        note:
+          type: string
+          description: How to prepare it, such as "finely chopped".
+    RecipeInput:
+      type: object
+      description: A recipe as a client sends it. The same ingredient may appear on several lines.
+      required: [name, servings, lines, steps]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        servings:
+          type: integer
+          minimum: 1
+          maximum: 100
+        prep_minutes:
+          type: integer
+          minimum: 0
+        cook_minutes:
+          type: integer
+          minimum: 0
+        source:
+          type: string
+          description: Where the recipe comes from, such as a book or a URL.
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/IngredientLineInput"
+        steps:
+          type: array
+          minItems: 1
+          description: The steps, in order.
+          items:
+            type: string
+            minLength: 1
+    IngredientLine:
+      type: object
+      additionalProperties: false
+      required: [ingredient_id, ingredient_name]
+      properties:
+        ingredient_id:
+          type: integer
+          format: int64
+        ingredient_name:
+          type: string
+        quantity:
+          type: number
+          format: double
+        unit:
+          $ref: "#/components/schemas/Unit"
+        note:
+          type: string
+    Recipe:
+      type: object
+      additionalProperties: false
+      description: |
+        A stored recipe with the values computed from its ingredients, which
+        always reflect the current catalogue.
+      required: [id, name, servings, lines, steps, allergens, animal_sources, nutrition_per_serving]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        servings:
+          type: integer
+        prep_minutes:
+          type: integer
+        cook_minutes:
+          type: integer
+        source:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientLine"
+        steps:
+          type: array
+          items:
+            type: string
+        allergens:
+          type: array
+          description: The allergens of all its ingredients, including those to taste, in the order of the EU list.
+          items:
+            $ref: "#/components/schemas/Allergen"
+        animal_sources:
+          type: array
+          description: The animal sources of all its ingredients. Empty when the recipe is plant-based.
+          items:
+            $ref: "#/components/schemas/AnimalSource"
+        nutrition_per_serving:
+          $ref: "#/components/schemas/NutritionPerServing"
+    RecipeSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, servings]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        servings:
+          type: integer
+    RecipeList:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeSummary"
+        total:
+          type: integer
+          description: How many recipes match, across all pages.
+    NutritionPerServing:
+      type: object
+      additionalProperties: false
+      description: |
+        The nutrition of one serving, rounded to hundredths, over the lines that
+        count. Energy is in kcal and kJ, the rest in grams. Unless `complete`,
+        it leaves out `incomplete_lines` and is lower than the real value.
+      required: [energy_kcal, energy_kj, fat, saturates, carbohydrate, sugars, protein, salt, complete, incomplete_lines]
+      properties:
+        energy_kcal: {type: number, format: double}
+        energy_kj: {type: number, format: double}
+        fat: {type: number, format: double}
+        saturates: {type: number, format: double}
+        carbohydrate: {type: number, format: double}
+        sugars: {type: number, format: double}
+        protein: {type: number, format: double}
+        salt: {type: number, format: double}
+        complete:
+          type: boolean
+          description: Whether every line counts.
+        incomplete_lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncompleteLine"
+    IncompleteLine:
+      type: object
+      additionalProperties: false
+      description: |
+        A line that does not count towards the nutrition: `no_quantity` for a
+        line to taste, `no_nutrition` when its ingredient has no nutrition facts,
+        and `no_piece_weight` for pieces of an ingredient without a piece weight.
+      required: [line, reason]
+      properties:
+        line:
+          type: integer
+          description: The index of the line in `lines`.
+        reason:
+          type: string
+          enum: [no_quantity, no_nutrition, no_piece_weight]
     Problem:
       type: object
       description: An RFC 9457 problem document.
@@ -175,6 +810,38 @@ components:
           description: The invalid fields, when the request failed validation.
           items:
             $ref: "#/components/schemas/FieldError"
+    IngredientNameTakenProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [ingredient]
+          properties:
+            ingredient:
+              $ref: "#/components/schemas/Ingredient"
+    IngredientInUseProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [recipes]
+          properties:
+            recipes:
+              type: array
+              items:
+                $ref: "#/components/schemas/RecipeUse"
+    RecipeUse:
+      type: object
+      additionalProperties: false
+      description: A recipe that uses an ingredient.
+      required: [id, name, deleted]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        deleted:
+          type: boolean
+          description: Whether the recipe is deleted; restore it to change it.
     FieldError:
       type: object
       additionalProperties: false

@@ -3,3 +3,51 @@
 //   sqlc v1.31.1
 
 package sqlcgen
+
+import (
+	"database/sql"
+)
+
+type Ingredient struct {
+	ID            int64
+	Name          string
+	NameKey       string
+	Allergens     string
+	AnimalSources string
+	EnergyKcal    sql.NullFloat64
+	Fat           sql.NullFloat64
+	Saturates     sql.NullFloat64
+	Carbohydrate  sql.NullFloat64
+	Sugars        sql.NullFloat64
+	Protein       sql.NullFloat64
+	Salt          sql.NullFloat64
+	DensityGPerMl sql.NullFloat64
+	PieceWeightG  sql.NullFloat64
+}
+
+type Recipe struct {
+	ID          int64
+	Name        string
+	NameKey     string
+	Description sql.NullString
+	Servings    int64
+	PrepMinutes sql.NullInt64
+	CookMinutes sql.NullInt64
+	Source      sql.NullString
+	DeletedAt   sql.NullString
+}
+
+type RecipeLine struct {
+	RecipeID     int64
+	Position     int64
+	IngredientID int64
+	Quantity     sql.NullFloat64
+	Unit         sql.NullString
+	Note         sql.NullString
+}
+
+type RecipeStep struct {
+	RecipeID int64
+	Position int64
+	Text     string
+}
