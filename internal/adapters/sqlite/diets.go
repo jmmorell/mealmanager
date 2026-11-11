@@ -21,7 +21,7 @@ type storedGoal struct {
 
 // dietColumns are a diet's values as stored.
 type dietColumns struct {
-	name, nameKey, allergens, animalSources, goals string
+	name, nameKey, excludedAllergens, excludedAnimalSources, goals string
 }
 
 // CreateDiet stores a new diet and returns it with its id.
@@ -31,8 +31,8 @@ func (db *DB) CreateDiet(ctx context.Context, in domain.Diet) (domain.Diet, erro
 		return domain.Diet{}, err
 	}
 	id, err := db.queries.CreateDiet(ctx, sqlcgen.CreateDietParams{
-		Name: c.name, NameKey: c.nameKey, ExcludedAllergens: c.allergens,
-		ExcludedAnimalSources: c.animalSources, Goals: c.goals,
+		Name: c.name, NameKey: c.nameKey, ExcludedAllergens: c.excludedAllergens,
+		ExcludedAnimalSources: c.excludedAnimalSources, Goals: c.goals,
 	})
 	if err != nil {
 		return domain.Diet{}, fmt.Errorf("create diet: %w", err)
@@ -48,8 +48,8 @@ func (db *DB) ReplaceDiet(ctx context.Context, in domain.Diet) error {
 		return err
 	}
 	rows, err := db.queries.UpdateDiet(ctx, sqlcgen.UpdateDietParams{
-		ID: in.ID, Name: c.name, NameKey: c.nameKey, ExcludedAllergens: c.allergens,
-		ExcludedAnimalSources: c.animalSources, Goals: c.goals,
+		ID: in.ID, Name: c.name, NameKey: c.nameKey, ExcludedAllergens: c.excludedAllergens,
+		ExcludedAnimalSources: c.excludedAnimalSources, Goals: c.goals,
 	})
 	if err != nil {
 		return fmt.Errorf("replace diet %d: %w", in.ID, err)
@@ -129,7 +129,7 @@ func dietColumnsOf(in domain.Diet) (dietColumns, error) {
 	}
 	return dietColumns{
 		name: in.Name, nameKey: domain.NameKey(in.Name),
-		allergens: encoded[0], animalSources: encoded[1], goals: encoded[2],
+		excludedAllergens: encoded[0], excludedAnimalSources: encoded[1], goals: encoded[2],
 	}, nil
 }
 

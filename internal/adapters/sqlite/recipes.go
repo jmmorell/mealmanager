@@ -144,14 +144,14 @@ func (db *DB) listRecipesFitting(ctx context.Context, pattern string, filter app
 		return nil, 0, err
 	}
 	rows, err := db.queries.ListRecipesFittingDiet(ctx, sqlcgen.ListRecipesFittingDietParams{
-		Deleted: filter.Deleted, ExcludedAllergens: c.allergens, ExcludedAnimalSources: c.animalSources,
+		Deleted: filter.Deleted, ExcludedAllergens: c.excludedAllergens, ExcludedAnimalSources: c.excludedAnimalSources,
 		Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("list recipes fitting diet %d: %w", filter.Diet.ID, err)
 	}
 	total, err := db.queries.CountRecipesFittingDiet(ctx, sqlcgen.CountRecipesFittingDietParams{
-		Deleted: filter.Deleted, ExcludedAllergens: c.allergens, ExcludedAnimalSources: c.animalSources, Pattern: pattern,
+		Deleted: filter.Deleted, ExcludedAllergens: c.excludedAllergens, ExcludedAnimalSources: c.excludedAnimalSources, Pattern: pattern,
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count recipes fitting diet %d: %w", filter.Diet.ID, err)

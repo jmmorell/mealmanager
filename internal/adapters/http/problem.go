@@ -38,7 +38,7 @@ func sendProblem(w http.ResponseWriter, status int, problem any) {
 // errors as they are, and this is the one place that turns them into problems.
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var invalid *domain.ValidationError
-	var nameTaken *app.NameTakenError
+	var nameTaken *app.IngredientNameTakenError
 	var inUse *app.InUseError
 	var dietNameTaken *app.DietNameTakenError
 	switch {

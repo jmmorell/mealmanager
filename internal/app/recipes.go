@@ -72,7 +72,7 @@ func (s *Service) ListRecipes(ctx context.Context, query RecipeQuery) (RecipePag
 	}
 	filter := RecipeFilter{NameKey: domain.NameKey(query.Name), Deleted: query.Deleted}
 	if query.Diet != nil {
-		diet, err := s.dietNamedBy(ctx, *query.Diet)
+		diet, err := s.dietForParameter(ctx, *query.Diet)
 		if err != nil {
 			return RecipePage{}, fmt.Errorf("list recipes: %w", err)
 		}
@@ -166,7 +166,7 @@ func (s *Service) GetRecipe(ctx context.Context, id int64, view RecipeView) (Rec
 	}
 	detail := newRecipeDetail(recipe, ingredients)
 	if view.Diet != nil {
-		diet, err := s.dietNamedBy(ctx, *view.Diet)
+		diet, err := s.dietForParameter(ctx, *view.Diet)
 		if err != nil {
 			return RecipeDetail{}, fmt.Errorf("get recipe %d: %w", id, err)
 		}

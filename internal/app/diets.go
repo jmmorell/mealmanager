@@ -125,9 +125,10 @@ func (s *Service) checkDietNameFree(ctx context.Context, name string, self int64
 	return nil
 }
 
-// dietNamedBy returns the diet that a request parameter names, or a
-// *domain.ValidationError on that parameter if there is none.
-func (s *Service) dietNamedBy(ctx context.Context, id int64) (domain.Diet, error) {
+// dietForParameter returns the diet that the diet parameter of a request
+// names. It validates the parameter: a missing diet is a
+// *domain.ValidationError on it, not ErrNotFound.
+func (s *Service) dietForParameter(ctx context.Context, id int64) (domain.Diet, error) {
 	diet, err := s.db.GetDiet(ctx, id)
 	if errors.Is(err, ErrNotFound) {
 		return domain.Diet{}, &domain.ValidationError{Fields: []domain.FieldError{{Field: "diet", Message: "does not exist"}}}
