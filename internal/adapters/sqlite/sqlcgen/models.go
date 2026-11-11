@@ -8,6 +8,15 @@ import (
 	"database/sql"
 )
 
+type Diet struct {
+	ID                    int64
+	Name                  string
+	NameKey               string
+	ExcludedAllergens     string
+	ExcludedAnimalSources string
+	Goals                 string
+}
+
 type Ingredient struct {
 	ID            int64
 	Name          string

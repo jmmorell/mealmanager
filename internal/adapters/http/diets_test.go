@@ -1,0 +1,88 @@
+package httpadapter_test
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/jmmorell/mealmanager/internal/adapters/http/api"
+)
+
+const veganGlutenFree = `{
+	"name": "Vegana sense gluten",
+	"excluded_allergens": ["milk", "cereals_containing_gluten"],
+	"excluded_animal_sources": ["meat", "fish", "shellfish", "dairy", "egg", "honey"],
+	"goals": [{"nutrient": "energy_kcal", "min": 1800, "max": 2200}, {"nutrient": "salt", "max": 5}]
+}`
+
+// createDiet stores a diet and returns its id.
+func (s *testServer) createDiet(t *testing.T, document string) int64 {
+	t.Helper()
+	res := s.doJSON(http.MethodPost, "/v1/diets", document)
+	body := readBody(t, res)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("create diet: status %d: %s", res.StatusCode, body)
+	}
+	var created api.Diet
+	decode(t, body, &created)
+	return created.Id
+}
+
+func dietPath(id int64) string { return "/v1/diets/" + itoa(id) }
+
+func TestACreatedDietCanBeReadBack(t *testing.T) {
+	server := newTestServer(t)
+
+	res := server.doJSON(http.MethodPost, "/v1/diets", veganGlutenFree)
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/diets", res)
+	assertStatus(t, res, http.StatusCreated)
+	var created api.Diet
+	decode(t, body, &created)
+
+	path := dietPath(created.Id)
+	res = server.do(http.MethodGet, path, testAPIKey)
+	body = assertMatchesSpec(t, http.MethodGet, path, res)
+	assertStatus(t, res, http.StatusOK)
+	assertJSONEqual(t, body, `{
+		"id": `+itoa(created.Id)+`,
+		"name": "Vegana sense gluten",
+		"excluded_allergens": ["cereals_containing_gluten", "milk"],
+		"excluded_animal_sources": ["meat", "fish", "shellfish", "dairy", "egg", "honey"],
+		"goals": [{"nutrient": "energy_kcal", "min": 1800, "max": 2200}, {"nutrient": "salt", "max": 5}]
+	}`)
+}
+
+func TestADietWithoutGoalsHasAnEmptyList(t *testing.T) {
+	server := newTestServer(t)
+	id := server.createDiet(t, `{"name": "Vegetariana", "excluded_allergens": [], "excluded_animal_sources": ["meat", "fish", "shellfish"]}`)
+
+	body := readBody(t, server.do(http.MethodGet, dietPath(id), testAPIKey))
+
+	assertJSONFields(t, body, `{"goals": []}`)
+}
+
+func TestCreatingADietReportsEveryInvalidField(t *testing.T) {
+	res := newTestServer(t).doJSON(http.MethodPost, "/v1/diets", `{
+		"name": "",
+		"excluded_allergens": ["gluten"],
+		"goals": [{"nutrient": "protein"}, {"nutrient": "fat", "min": 80, "max": 60}]
+	}`)
+
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/diets", res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "name", "excluded_allergens[0]", "excluded_animal_sources", "goals[0]", "goals[1].max")
+}
+
+func TestADietThatRestrictsNothingIsRejected(t *testing.T) {
+	res := newTestServer(t).doJSON(http.MethodPost, "/v1/diets", `{"name": "Res", "excluded_allergens": [], "excluded_animal_sources": []}`)
+
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/diets", res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "goals")
+}
+
+func TestReadingAMissingDietIsNotFound(t *testing.T) {
+	res := newTestServer(t).do(http.MethodGet, "/v1/diets/999", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, "/v1/diets/999", res)
+	assertProblem(t, res, body, http.StatusNotFound, "not_found")
+}
