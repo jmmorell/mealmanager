@@ -66,7 +66,7 @@ func NewDiet(in Diet) (Diet, error) {
 		}
 	}
 
-	if len(in.ExcludedAllergens) == 0 && len(in.ExcludedAnimalSources) == 0 && len(in.Goals) == 0 && len(v.fields) == 0 {
+	if len(in.ExcludedAllergens) == 0 && len(in.ExcludedAnimalSources) == 0 && len(in.Goals) == 0 {
 		v.add("goals", "a diet needs at least one constraint or goal")
 	}
 	if err := v.err(); err != nil {
@@ -107,13 +107,19 @@ func (f Fit) Fits() bool { return len(f.Violations) == 0 }
 // count. catalogue holds the ingredients the lines refer to.
 func FitOf(r Recipe, catalogue map[int64]Ingredient, d Diet) Fit {
 	violations := []Violation{}
-	for _, allergen := range d.ExcludedAllergens {
+	for _, allergen := range allergens {
+		if !contains(d.ExcludedAllergens, allergen) {
+			continue
+		}
 		lines := linesContaining(r, catalogue, func(i Ingredient) bool { return contains(i.Allergens, allergen) })
 		if len(lines) > 0 {
 			violations = append(violations, Violation{ExcludedAllergen: allergen, Lines: lines})
 		}
 	}
-	for _, source := range d.ExcludedAnimalSources {
+	for _, source := range animalSources {
+		if !contains(d.ExcludedAnimalSources, source) {
+			continue
+		}
 		lines := linesContaining(r, catalogue, func(i Ingredient) bool { return contains(i.AnimalSources, source) })
 		if len(lines) > 0 {
 			violations = append(violations, Violation{ExcludedAnimalSource: source, Lines: lines})

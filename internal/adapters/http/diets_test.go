@@ -1,6 +1,7 @@
 package httpadapter_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"testing"
@@ -311,4 +312,24 @@ func TestFilteringRecipesByAMissingDietIsAnInvalidRequestOnTheDiet(t *testing.T)
 	body := assertMatchesSpec(t, http.MethodGet, "/v1/recipes?diet=999", res)
 	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
 	assertInvalidFields(t, body, "diet")
+}
+
+func TestTheFitOfARecipeFollowsChangesToIngredientsAndDiets(t *testing.T) {
+	k := newKitchen(t)
+	recipe := k.createRecipe(t, `{"name": "Patates bullides", "servings": 2, "steps": ["Bullir."],
+		"lines": [{"ingredient_id": `+itoa(k.potato)+`, "quantity": 500, "unit": "g"}, {"ingredient_id": `+itoa(k.salt)+`}]}`)
+	diet := k.createDiet(t, `{"name": "Sense api", "excluded_allergens": ["celery"], "excluded_animal_sources": []}`)
+	fit := func() []byte {
+		var detail struct {
+			Fit json.RawMessage `json:"diet_fit"`
+		}
+		decode(t, readBody(t, k.do(http.MethodGet, recipePath(recipe)+"?diet="+itoa(diet), testAPIKey)), &detail)
+		return detail.Fit
+	}
+
+	k.doJSON(http.MethodPut, ingredientPath(k.salt), `{"name": "Sal", "allergens": ["celery"], "animal_sources": []}`)
+	assertJSONEqual(t, fit(), `{"diet_id": `+itoa(diet)+`, "fits": false, "violations": [{"excluded_allergen": "celery", "lines": [1]}]}`)
+
+	k.doJSON(http.MethodPut, dietPath(diet), `{"name": "Sense api", "excluded_allergens": ["mustard"], "excluded_animal_sources": []}`)
+	assertJSONEqual(t, fit(), `{"diet_id": `+itoa(diet)+`, "fits": true, "violations": []}`)
 }

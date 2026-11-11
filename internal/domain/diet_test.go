@@ -135,3 +135,33 @@ func TestARecipeWithNothingExcludedFits(t *testing.T) {
 		t.Errorf("fit = %+v, want it to fit with no violations", fit)
 	}
 }
+
+func TestAnEmptyDietIsReportedAlongsideOtherInvalidFields(t *testing.T) {
+	_, err := domain.NewDiet(domain.Diet{Name: "", ExcludedAllergens: []domain.Allergen{}, ExcludedAnimalSources: []domain.AnimalSource{}})
+
+	if got, want := invalidFields(t, err), []string{"goals", "name"}; !slices.Equal(got, want) {
+		t.Errorf("invalid fields = %v, want %v", got, want)
+	}
+}
+
+func TestViolationsFollowTheCanonicalOrderWhateverTheDietsOrder(t *testing.T) {
+	catalogue := map[int64]domain.Ingredient{
+		1: {Allergens: []domain.Allergen{domain.Milk, domain.Eggs}, AnimalSources: []domain.AnimalSource{domain.AnimalEgg, domain.AnimalDairy}},
+	}
+	diet := domain.Diet{
+		ExcludedAllergens:     []domain.Allergen{domain.Milk, domain.Eggs},
+		ExcludedAnimalSources: []domain.AnimalSource{domain.AnimalEgg, domain.AnimalDairy},
+	}
+
+	fit := domain.FitOf(domain.Recipe{Lines: []domain.IngredientLine{toTaste(1)}}, catalogue, diet)
+
+	want := []domain.Violation{
+		{ExcludedAllergen: domain.Eggs, Lines: []int{0}},
+		{ExcludedAllergen: domain.Milk, Lines: []int{0}},
+		{ExcludedAnimalSource: domain.AnimalDairy, Lines: []int{0}},
+		{ExcludedAnimalSource: domain.AnimalEgg, Lines: []int{0}},
+	}
+	if !reflect.DeepEqual(fit.Violations, want) {
+		t.Errorf("violations = %+v\nwant         %+v", fit.Violations, want)
+	}
+}
