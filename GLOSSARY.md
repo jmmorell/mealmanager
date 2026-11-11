@@ -45,13 +45,13 @@ The assignment of recipes to the meals of a period of time.
 _Avoid_: Menu, schedule, diet
 
 **Diet** (_dieta_):
-A set of constraints and goals that guide or validate a meal plan. It says what a meal plan must respect, never which recipe to eat on which day.
+A named set of constraints and goals that guide or validate a meal plan, belonging to no particular person. It says what a meal plan must respect, never which recipe to eat on which day. A recipe fits a diet when it satisfies all its constraints; goals apply only to the days of a meal plan.
 _Avoid_: Regime, nutrition plan
 
 **Constraint** (_restricció_):
-A rule that a meal plan must satisfy, such as being vegan or gluten-free.
+A rule that a meal plan must satisfy, which excludes an allergen or an animal source, such as gluten or meat. A recipe satisfies it when none of its ingredients contains what it excludes. Vegan and vegetarian are names for diets with such constraints, not constraints of their own.
 _Avoid_: Filter, limitation
 
 **Goal** (_objectiu_):
-An outcome that a meal plan aims for, such as 2,000 kcal a day.
+A daily range that a meal plan aims for on one value of the nutrition facts, with a minimum, a maximum or both, such as 1,800 to 2,200 kcal a day or at most 5 g of salt a day.
 _Avoid_: Target, objective
