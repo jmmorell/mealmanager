@@ -1,4 +1,6 @@
 TOOL := go tool -modfile=tools/go.mod
+# gitleaks has its own module: its dependencies clash with golangci-lint's.
+GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 .DEFAULT_GOAL := help
@@ -23,6 +25,7 @@ generate-check: ## Fail if generated code is out of date
 tidy-check: ## Fail if go.mod or go.sum need tidying
 	go mod tidy -diff
 	cd tools && go mod tidy -diff
+	cd tools/gitleaks && go mod tidy -diff
 
 .PHONY: fmt
 fmt: ## Format the code
@@ -39,6 +42,14 @@ lint: ## Run the linters, including the hexagon's import rules
 .PHONY: test
 test: ## Run all tests
 	go test ./...
+
+.PHONY: secrets
+secrets: ## Scan the whole git history for leaked secrets
+	$(GITLEAKS) git --redact --no-banner
+
+.PHONY: secrets-staged
+secrets-staged: ## Scan the staged changes for secrets
+	$(GITLEAKS) git --pre-commit --staged --redact --no-banner
 
 .PHONY: build
 build: ## Build bin/api
