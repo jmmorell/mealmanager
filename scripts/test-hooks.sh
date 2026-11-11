@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Tests the git hooks in .githooks and the git guard in .claude/hooks against a
+# throwaway repository, with a stub Makefile so that no real check runs.
+set -uo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+
+pass() { echo "ok   $1"; }
+fail() { echo "FAIL $1" >&2; failures=$((failures + 1)); }
+expect_ok() { if "${@:2}" >/dev/null 2>&1; then pass "$1"; else fail "$1"; fi; }
+expect_refused() { if "${@:2}" >/dev/null 2>&1; then fail "$1"; else pass "$1"; fi; }
+
+git init --quiet --bare "$tmp/remote.git"
+git init --quiet -b main "$tmp/repo"
+cd "$tmp/repo" || exit 1
+git config user.name test
+git config user.email test@example.com
+printf 'secrets-staged:\ncheck:\n' > Makefile
+git add Makefile
+git commit --quiet -m "chore: start"
+git remote add origin "$tmp/remote.git"
+git push --quiet origin main
+cp -r "$root/.githooks" .githooks
+git config core.hooksPath .githooks
+
+# pre-commit
+echo a > a
+git add a
+expect_refused "pre-commit refuses a commit on main" git commit -m "feat: on main"
+git switch --quiet -c feat/x
+expect_ok "pre-commit allows a commit on a branch" git commit -m "feat: on a branch"
+
+# commit-msg
+for msg in "fix: x" "feat(api): x" "refactor!: x" "chore(deps)!: x" "Merge branch 'feat/y'" "fixup! feat: x"; do
+  expect_ok "commit-msg accepts '$msg'" git commit --allow-empty -m "$msg"
+done
+for msg in "added stuff" "feat:x" "feat: " "feature: x" "Feat: x"; do
+  expect_refused "commit-msg refuses '$msg'" git commit --allow-empty -m "$msg"
+done
+
+# pre-push
+expect_ok "pre-push allows pushing a branch" git push --quiet origin feat/x
+expect_refused "pre-push refuses pushing to main" git push --quiet origin feat/x:main
+expect_refused "pre-push refuses pushing to main by full ref" git push --quiet origin HEAD:refs/heads/main
+
+# Claude Code guard
+guard() {
+  jq -n --arg c "$1" '{tool_input: {command: $c}}' |
+    CLAUDE_PROJECT_DIR="$tmp/repo" "$root/.claude/hooks/guard-git.sh"
+}
+for cmd in "git commit -m 'feat: x'" "git push -u origin feat/x" "git status" "go test ./..." "make hooks" "git log -n 5"; do
+  expect_ok "guard allows: $cmd" guard "$cmd"
+done
+for cmd in "git commit --no-verify -m 'feat: x'" "git commit -n -m 'feat: x'" "git push --no-verify" \
+  "git add . && git commit -nm 'feat: x'" "git -c core.hooksPath=/dev/null commit -m 'feat: x'" \
+  "git config core.hooksPath ''" "git config --unset core.hooksPath"; do
+  expect_refused "guard refuses: $cmd" guard "$cmd"
+done
+git config --unset core.hooksPath
+expect_refused "guard refuses a commit while the git hooks are disabled" guard "git commit -m 'feat: x'"
+expect_refused "guard refuses a push while the git hooks are disabled" guard "git push"
+expect_ok "guard allows other commands while the git hooks are disabled" guard "git status"
+
+if ((failures > 0)); then
+  echo "$failures hook test(s) failed" >&2
+  exit 1
+fi
