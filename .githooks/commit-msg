@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Enabled by `make hooks`. Subjects follow Conventional Commits; git's own merge
+# and autosquash subjects are allowed.
+subject=$(head -n 1 "$1")
+types='feat|fix|refactor|docs|test|chore|build|ci|perf|style|revert'
+if [[ "$subject" =~ ^($types)(\([a-z0-9/-]+\))?!?:\ [^[:space:]] ]] ||
+  [[ "$subject" =~ ^(Merge\ |fixup!\ |squash!\ |amend!\ ) ]]; then
+  exit 0
+fi
+echo "Commit subject is not a Conventional Commit: $subject" >&2
+echo "Use '<type>[(scope)][!]: <description>', with type one of: ${types//|/, }." >&2
+exit 1

@@ -10,7 +10,7 @@ help: ## Show this help
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
 .PHONY: check
-check: generate-check tidy-check fmt-check lint test ## Run every check; the definition of done and of CI
+check: generate-check tidy-check fmt-check lint test test-hooks ## Run every check; the definition of done and of CI
 
 .PHONY: generate
 generate: ## Regenerate code from api/openapi.yaml and the SQL files
@@ -42,6 +42,10 @@ lint: ## Run the linters, including the hexagon's import rules
 .PHONY: test
 test: ## Run all tests
 	go test ./...
+
+.PHONY: test-hooks
+test-hooks: ## Test the git hooks and the Claude Code git guard
+	@scripts/test-hooks.sh >/dev/null
 
 .PHONY: secrets
 secrets: ## Scan the whole git history for leaked secrets

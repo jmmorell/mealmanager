@@ -1,3 +1,7 @@
 #!/usr/bin/env bash
 # Enabled by `make hooks`.
+if [[ $(git branch --show-current) == main ]]; then
+  echo "Refusing to commit on main: create a branch from main for this task." >&2
+  exit 1
+fi
 exec make --no-print-directory secrets-staged

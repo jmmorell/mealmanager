@@ -19,7 +19,7 @@ On a new clone, run `make hooks`, and ask the user to copy `.env.example` to `.e
 
 ## Git
 
-Work on one branch per task, created from `main`, with Conventional Commits. Commit freely; the user authorizes each push, PR and merge. After a PR is merged, run `make prune-branches`.
+Work on one branch per task, created from `main`, with Conventional Commits; the git hooks refuse commits on `main`, pushes to `main` and other commit subjects, and must not be skipped. Commit freely; the user authorizes each push, PR and merge. After a PR is merged, run `make prune-branches`.
 
 ## Read when relevant
 
