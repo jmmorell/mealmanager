@@ -66,6 +66,14 @@ type RecipeDetail struct {
 	Allergens     []domain.Allergen
 	AnimalSources []domain.AnimalSource
 	Nutrition     domain.NutritionPerServing
+	// Fit is set when the view asked for a diet.
+	Fit *DietFit
+}
+
+// DietFit is whether a recipe fits a diet.
+type DietFit struct {
+	DietID int64
+	domain.Fit
 }
 
 func newRecipeDetail(recipe domain.Recipe, ingredients map[int64]domain.Ingredient) RecipeDetail {
@@ -106,10 +114,18 @@ func (s *Service) ReplaceRecipe(ctx context.Context, id int64, in domain.Recipe)
 	return newRecipeDetail(recipe, ingredients), nil
 }
 
-// GetRecipe returns the recipe with id, or ErrNotFound. If servings is not
-// nil, the recipe is scaled to it, which may fail with a
-// *domain.ValidationError; its nutrition per serving does not change.
-func (s *Service) GetRecipe(ctx context.Context, id int64, servings *int) (RecipeDetail, error) {
+// RecipeView is how to present a recipe: unset fields leave it as stored.
+type RecipeView struct {
+	// Servings scales the recipe; its nutrition per serving does not change.
+	Servings *int
+	// Diet adds whether the recipe fits the diet with this id.
+	Diet *int64
+}
+
+// GetRecipe returns the recipe with id as view asks, or ErrNotFound. A view
+// with servings out of bounds or a missing diet fails with a
+// *domain.ValidationError.
+func (s *Service) GetRecipe(ctx context.Context, id int64, view RecipeView) (RecipeDetail, error) {
 	recipe, err := s.db.GetRecipe(ctx, id)
 	if err != nil {
 		return RecipeDetail{}, fmt.Errorf("get recipe %d: %w", id, err)
@@ -122,8 +138,16 @@ func (s *Service) GetRecipe(ctx context.Context, id int64, servings *int) (Recip
 		return RecipeDetail{}, fmt.Errorf("get recipe %d: lines refer to missing ingredients: %v", id, missing)
 	}
 	detail := newRecipeDetail(recipe, ingredients)
-	if servings != nil {
-		if detail.Recipe, err = recipe.Scaled(*servings); err != nil {
+	if view.Diet != nil {
+		diet, err := s.dietNamedBy(ctx, *view.Diet)
+		if err != nil {
+			return RecipeDetail{}, fmt.Errorf("get recipe %d: %w", id, err)
+		}
+		fit := domain.FitOf(recipe, ingredients, diet)
+		detail.Fit = &DietFit{DietID: diet.ID, Fit: fit}
+	}
+	if view.Servings != nil {
+		if detail.Recipe, err = recipe.Scaled(*view.Servings); err != nil {
 			return RecipeDetail{}, fmt.Errorf("get recipe %d: %w", id, err)
 		}
 	}

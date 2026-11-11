@@ -247,6 +247,12 @@ paths:
       summary: Get a recipe
       tags: [recipes]
       parameters:
+        - name: diet
+          in: query
+          description: Say whether the recipe fits this diet, in `diet_fit`.
+          schema:
+            type: integer
+            format: int64
         - name: servings
           in: query
           description: |
@@ -844,6 +850,8 @@ components:
             $ref: "#/components/schemas/AnimalSource"
         nutrition_per_serving:
           $ref: "#/components/schemas/NutritionPerServing"
+        diet_fit:
+          $ref: "#/components/schemas/DietFit"
     RecipeSummary:
       type: object
       additionalProperties: false
@@ -990,6 +998,39 @@ components:
         total:
           type: integer
           description: How many diets match, across all pages.
+    DietFit:
+      type: object
+      additionalProperties: false
+      description: |
+        Whether the recipe fits the diet asked for with `diet`: none of its
+        ingredients, those to taste included, contains anything the diet excludes.
+      required: [diet_id, fits, violations]
+      properties:
+        diet_id:
+          type: integer
+          format: int64
+        fits:
+          type: boolean
+        violations:
+          type: array
+          description: The exclusions the recipe breaks, allergens first, each in canonical order.
+          items:
+            $ref: "#/components/schemas/Violation"
+    Violation:
+      type: object
+      additionalProperties: false
+      description: One exclusion the recipe breaks, with exactly one of `excluded_allergen` or `excluded_animal_source`.
+      required: [lines]
+      properties:
+        excluded_allergen:
+          $ref: "#/components/schemas/Allergen"
+        excluded_animal_source:
+          $ref: "#/components/schemas/AnimalSource"
+        lines:
+          type: array
+          description: The indices in `lines` of the lines whose ingredients contain it.
+          items:
+            type: integer
     Problem:
       type: object
       description: An RFC 9457 problem document.

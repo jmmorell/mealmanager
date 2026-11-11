@@ -83,3 +83,51 @@ func (v *validator) notNegativeBound(field string, value *float64) {
 		v.notNegative(field, *value)
 	}
 }
+
+// Violation is one exclusion of a diet that a recipe breaks: either
+// ExcludedAllergen or ExcludedAnimalSource is set. Lines are the indices of
+// the lines whose ingredients contain it.
+type Violation struct {
+	ExcludedAllergen     Allergen
+	ExcludedAnimalSource AnimalSource
+	Lines                []int
+}
+
+// Fit says whether a recipe fits a diet, and why not.
+type Fit struct {
+	// Violations are in the order of the EU allergen list, then of the
+	// animal sources. It is empty, not nil, when the recipe fits.
+	Violations []Violation
+}
+
+// Fits reports whether the recipe satisfies every constraint of the diet.
+func (f Fit) Fits() bool { return len(f.Violations) == 0 }
+
+// FitOf checks a recipe against the constraints of a diet. Lines to taste
+// count. catalogue holds the ingredients the lines refer to.
+func FitOf(r Recipe, catalogue map[int64]Ingredient, d Diet) Fit {
+	violations := []Violation{}
+	for _, allergen := range d.ExcludedAllergens {
+		lines := linesContaining(r, catalogue, func(i Ingredient) bool { return contains(i.Allergens, allergen) })
+		if len(lines) > 0 {
+			violations = append(violations, Violation{ExcludedAllergen: allergen, Lines: lines})
+		}
+	}
+	for _, source := range d.ExcludedAnimalSources {
+		lines := linesContaining(r, catalogue, func(i Ingredient) bool { return contains(i.AnimalSources, source) })
+		if len(lines) > 0 {
+			violations = append(violations, Violation{ExcludedAnimalSource: source, Lines: lines})
+		}
+	}
+	return Fit{Violations: violations}
+}
+
+func linesContaining(r Recipe, catalogue map[int64]Ingredient, has func(Ingredient) bool) []int {
+	var lines []int
+	for i, line := range r.Lines {
+		if has(catalogue[line.IngredientID]) {
+			lines = append(lines, i)
+		}
+	}
+	return lines
+}

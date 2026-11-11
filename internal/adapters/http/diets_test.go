@@ -204,3 +204,45 @@ func TestADeletedDietIsGone(t *testing.T) {
 		assertProblem(t, res, body, http.StatusNotFound, "not_found")
 	}
 }
+
+func TestARecipeSaysWhetherItFitsADietAndWhyNot(t *testing.T) {
+	k := newKitchen(t)
+	omelette := k.createRecipe(t, k.omelette())
+	vegan := k.createDiet(t, veganGlutenFree)
+	noPeanuts := k.createDiet(t, `{"name": "Sense cacauets", "excluded_allergens": ["peanuts"], "excluded_animal_sources": ["meat"]}`)
+
+	for path, want := range map[string]string{
+		recipePath(omelette) + "?diet=" + itoa(vegan): `{"diet_fit": {"diet_id": ` + itoa(vegan) + `, "fits": false,
+			"violations": [{"excluded_animal_source": "egg", "lines": [0]}]}}`,
+		recipePath(omelette) + "?diet=" + itoa(noPeanuts) + "&servings=2": `{"servings": 2,
+			"diet_fit": {"diet_id": ` + itoa(noPeanuts) + `, "fits": true, "violations": []}}`,
+	} {
+		res := k.do(http.MethodGet, path, testAPIKey)
+		body := assertMatchesSpec(t, http.MethodGet, path, res)
+		assertStatus(t, res, http.StatusOK)
+		assertJSONFields(t, body, want)
+	}
+}
+
+func TestARecipeReadWithoutADietHasNoFit(t *testing.T) {
+	k := newKitchen(t)
+	path := recipePath(k.createRecipe(t, k.omelette()))
+
+	var fields map[string]any
+	decode(t, readBody(t, k.do(http.MethodGet, path, testAPIKey)), &fields)
+
+	if _, present := fields["diet_fit"]; present {
+		t.Errorf("diet_fit is present without a diet: %v", fields["diet_fit"])
+	}
+}
+
+func TestCheckingARecipeAgainstAMissingDietIsAnInvalidRequestOnTheDiet(t *testing.T) {
+	k := newKitchen(t)
+	path := recipePath(k.createRecipe(t, k.omelette())) + "?diet=999"
+
+	res := k.do(http.MethodGet, path, testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, path, res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "diet")
+}

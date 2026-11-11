@@ -17,7 +17,7 @@ func (s *server) CreateRecipe(ctx context.Context, req api.CreateRecipeRequestOb
 }
 
 func (s *server) GetRecipe(ctx context.Context, req api.GetRecipeRequestObject) (api.GetRecipeResponseObject, error) {
-	recipe, err := s.service.GetRecipe(ctx, req.Id, req.Params.Servings)
+	recipe, err := s.service.GetRecipe(ctx, req.Id, app.RecipeView{Servings: req.Params.Servings, Diet: req.Params.Diet})
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +96,9 @@ func recipeToAPI(detail app.RecipeDetail) api.Recipe {
 	out.Allergens = convert[api.Allergen](detail.Allergens)
 	out.AnimalSources = convert[api.AnimalSource](detail.AnimalSources)
 	out.NutritionPerServing = nutritionToAPI(detail.Nutrition)
+	if detail.Fit != nil {
+		out.DietFit = fitToAPI(*detail.Fit)
+	}
 	for i, line := range r.Lines {
 		out.Lines[i] = api.IngredientLine{
 			IngredientId:   line.IngredientID,
@@ -134,6 +137,22 @@ func nutritionToAPI(n domain.NutritionPerServing) api.NutritionPerServing {
 	}
 	for i, line := range n.IncompleteLines {
 		out.IncompleteLines[i] = api.IncompleteLine{Line: line.Line, Reason: api.IncompleteLineReason(line.Reason)}
+	}
+	return out
+}
+
+func fitToAPI(fit app.DietFit) *api.DietFit {
+	out := &api.DietFit{DietId: fit.DietID, Fits: fit.Fits(), Violations: make([]api.Violation, len(fit.Violations))}
+	for i, v := range fit.Violations {
+		out.Violations[i] = api.Violation{Lines: v.Lines}
+		if v.ExcludedAllergen != "" {
+			allergen := api.Allergen(v.ExcludedAllergen)
+			out.Violations[i].ExcludedAllergen = &allergen
+		}
+		if v.ExcludedAnimalSource != "" {
+			source := api.AnimalSource(v.ExcludedAnimalSource)
+			out.Violations[i].ExcludedAnimalSource = &source
+		}
 	}
 	return out
 }
