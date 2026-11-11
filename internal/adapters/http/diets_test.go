@@ -246,3 +246,69 @@ func TestCheckingARecipeAgainstAMissingDietIsAnInvalidRequestOnTheDiet(t *testin
 	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
 	assertInvalidFields(t, body, "diet")
 }
+
+func TestRecipesAreFilteredToThoseThatFitADiet(t *testing.T) {
+	k := newKitchen(t)
+	k.createRecipe(t, k.omelette())
+	ids := k.createRecipesNamed(t, "Ou dur", "Ou ferrat")
+	k.createRecipe(t, `{"name": "Patates bullides", "servings": 2, "steps": ["Bullir."],
+		"lines": [{"ingredient_id": `+itoa(k.potato)+`, "quantity": 500, "unit": "g"}, {"ingredient_id": `+itoa(k.salt)+`}]}`)
+	k.createRecipe(t, `{"name": "Patates fregides", "servings": 2, "steps": ["Fregir."],
+		"lines": [{"ingredient_id": `+itoa(k.potato)+`, "quantity": 500, "unit": "g"}, {"ingredient_id": `+itoa(k.oil)+`, "quantity": 2, "unit": "tablespoon"}]}`)
+	k.createRecipe(t, `{"name": "Patates amb salsa", "servings": 2, "steps": ["Bullir."],
+		"lines": [{"ingredient_id": `+itoa(k.potato)+`, "quantity": 500, "unit": "g"}, {"ingredient_id": `+itoa(k.egg)+`}]}`)
+	k.do(http.MethodDelete, recipePath(ids["Ou ferrat"]), testAPIKey)
+	vegan := itoa(k.createDiet(t, veganGlutenFree))
+	noEggs := itoa(k.createDiet(t, `{"name": "Sense ous", "excluded_allergens": ["eggs"], "excluded_animal_sources": []}`))
+	noMeat := itoa(k.createDiet(t, `{"name": "Sense carn", "excluded_allergens": [], "excluded_animal_sources": ["meat"]}`))
+
+	for path, want := range map[string]struct {
+		names []string
+		total int
+	}{
+		"/v1/recipes?diet=" + vegan:                        {[]string{"Patates bullides", "Patates fregides"}, 2},
+		"/v1/recipes?diet=" + noEggs + "&name=fregides":    {[]string{"Patates fregides"}, 1},
+		"/v1/recipes?diet=" + noMeat + "&limit=2&offset=1": {[]string{"Patates amb salsa", "Patates bullides"}, 5},
+		"/v1/recipes?diet=" + noMeat + "&deleted=true":     {[]string{"Ou ferrat"}, 1},
+		"/v1/recipes?diet=" + vegan + "&deleted=true":      {[]string{}, 0},
+	} {
+		res := k.do(http.MethodGet, path, testAPIKey)
+		body := assertMatchesSpec(t, http.MethodGet, path, res)
+		names, total := listedNames(t, body)
+		if !slices.Equal(names, want.names) || total != want.total {
+			t.Errorf("%s listed %v (total %d), want %v (total %d)", path, names, total, want.names, want.total)
+		}
+	}
+}
+
+func TestTheDietFilterFollowsChangesToIngredientsAndDiets(t *testing.T) {
+	k := newKitchen(t)
+	k.createRecipe(t, `{"name": "Patates bullides", "servings": 2, "steps": ["Bullir."],
+		"lines": [{"ingredient_id": `+itoa(k.potato)+`, "quantity": 500, "unit": "g"}, {"ingredient_id": `+itoa(k.salt)+`}]}`)
+	diet := k.createDiet(t, `{"name": "Sense api", "excluded_allergens": ["celery"], "excluded_animal_sources": []}`)
+	path := "/v1/recipes?diet=" + itoa(diet)
+	listed := func() []string {
+		names, _ := listedNames(t, readBody(t, k.do(http.MethodGet, path, testAPIKey)))
+		return names
+	}
+
+	if got := listed(); !slices.Equal(got, []string{"Patates bullides"}) {
+		t.Fatalf("before any change, listed %v", got)
+	}
+	k.doJSON(http.MethodPut, ingredientPath(k.salt), `{"name": "Sal", "allergens": ["celery"], "animal_sources": []}`)
+	if got := listed(); len(got) != 0 {
+		t.Errorf("after the salt gained celery, listed %v, want nothing", got)
+	}
+	k.doJSON(http.MethodPut, dietPath(diet), `{"name": "Sense api", "excluded_allergens": ["mustard"], "excluded_animal_sources": []}`)
+	if got := listed(); !slices.Equal(got, []string{"Patates bullides"}) {
+		t.Errorf("after the diet stopped excluding celery, listed %v", got)
+	}
+}
+
+func TestFilteringRecipesByAMissingDietIsAnInvalidRequestOnTheDiet(t *testing.T) {
+	res := newTestServer(t).do(http.MethodGet, "/v1/recipes?diet=999", testAPIKey)
+
+	body := assertMatchesSpec(t, http.MethodGet, "/v1/recipes?diet=999", res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "diet")
+}

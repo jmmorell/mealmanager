@@ -201,6 +201,14 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: diet
+          in: query
+          description: |
+            Keep only the recipes that fit this diet: none of their ingredients,
+            those to taste included, contains anything it excludes.
+          schema:
+            type: integer
+            format: int64
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:

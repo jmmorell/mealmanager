@@ -27,6 +27,37 @@ func (q *Queries) CountRecipes(ctx context.Context, arg CountRecipesParams) (int
 	return count, err
 }
 
+const countRecipesFittingDiet = `-- name: CountRecipesFittingDiet :one
+SELECT count(*) FROM recipes r
+WHERE ((r.deleted_at IS NOT NULL) = CAST(?1 AS BOOLEAN))
+  AND (NOT EXISTS (
+    SELECT 1 FROM recipe_lines l JOIN ingredients i ON i.id = l.ingredient_id
+    WHERE l.recipe_id = r.id
+      AND (EXISTS (SELECT 1 FROM json_each(i.allergens) a JOIN json_each(CAST(?2 AS TEXT)) x ON x.value = a.value)
+        OR EXISTS (SELECT 1 FROM json_each(i.animal_sources) s JOIN json_each(CAST(?3 AS TEXT)) y ON y.value = s.value))
+  ))
+  AND (r.name_key LIKE ?4 ESCAPE '\')
+`
+
+type CountRecipesFittingDietParams struct {
+	Deleted               bool
+	ExcludedAllergens     string
+	ExcludedAnimalSources string
+	Pattern               string
+}
+
+func (q *Queries) CountRecipesFittingDiet(ctx context.Context, arg CountRecipesFittingDietParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRecipesFittingDiet,
+		arg.Deleted,
+		arg.ExcludedAllergens,
+		arg.ExcludedAnimalSources,
+		arg.Pattern,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createRecipe = `-- name: CreateRecipe :one
 INSERT INTO recipes (name, name_key, description, servings, prep_minutes, cook_minutes, source)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -248,6 +279,68 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Lis
 	var items []ListRecipesRow
 	for rows.Next() {
 		var i ListRecipesRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Servings); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecipesFittingDiet = `-- name: ListRecipesFittingDiet :many
+SELECT r.id, r.name, r.servings FROM recipes r
+WHERE ((r.deleted_at IS NOT NULL) = CAST(?1 AS BOOLEAN))
+  AND (NOT EXISTS (
+    SELECT 1 FROM recipe_lines l JOIN ingredients i ON i.id = l.ingredient_id
+    WHERE l.recipe_id = r.id
+      AND (EXISTS (SELECT 1 FROM json_each(i.allergens) a JOIN json_each(CAST(?2 AS TEXT)) x ON x.value = a.value)
+        OR EXISTS (SELECT 1 FROM json_each(i.animal_sources) s JOIN json_each(CAST(?3 AS TEXT)) y ON y.value = s.value))
+  ))
+  AND (r.name_key LIKE ?4 ESCAPE '\')
+ORDER BY r.name_key, r.id
+LIMIT ?6 OFFSET ?5
+`
+
+type ListRecipesFittingDietParams struct {
+	Deleted               bool
+	ExcludedAllergens     string
+	ExcludedAnimalSources string
+	Pattern               string
+	RowOffset             int64
+	RowLimit              int64
+}
+
+type ListRecipesFittingDietRow struct {
+	ID       int64
+	Name     string
+	Servings int64
+}
+
+// Like ListRecipes, keeping only the recipes with no line whose ingredient
+// contains a value of excluded_allergens or excluded_animal_sources, which are
+// JSON arrays.
+func (q *Queries) ListRecipesFittingDiet(ctx context.Context, arg ListRecipesFittingDietParams) ([]ListRecipesFittingDietRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecipesFittingDiet,
+		arg.Deleted,
+		arg.ExcludedAllergens,
+		arg.ExcludedAnimalSources,
+		arg.Pattern,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecipesFittingDietRow
+	for rows.Next() {
+		var i ListRecipesFittingDietRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.Servings); err != nil {
 			return nil, err
 		}

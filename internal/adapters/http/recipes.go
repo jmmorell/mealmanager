@@ -47,7 +47,13 @@ func (s *server) RestoreRecipe(ctx context.Context, req api.RestoreRecipeRequest
 }
 
 func (s *server) ListRecipes(ctx context.Context, req api.ListRecipesRequestObject) (api.ListRecipesResponseObject, error) {
-	page, err := s.service.ListRecipes(ctx, deref(req.Params.Name), deref(req.Params.Deleted), req.Params.Limit, req.Params.Offset)
+	page, err := s.service.ListRecipes(ctx, app.RecipeQuery{
+		Name:    deref(req.Params.Name),
+		Deleted: deref(req.Params.Deleted),
+		Diet:    req.Params.Diet,
+		Limit:   req.Params.Limit,
+		Offset:  req.Params.Offset,
+	})
 	if err != nil {
 		return nil, err
 	}

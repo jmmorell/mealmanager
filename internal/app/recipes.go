@@ -17,10 +17,9 @@ type RecipeStore interface {
 	ReplaceRecipe(ctx context.Context, in domain.Recipe) error
 	// GetRecipe returns ErrNotFound if there is no recipe with id, or it is deleted.
 	GetRecipe(ctx context.Context, id int64) (domain.Recipe, error)
-	// ListRecipes returns a page of the recipes whose name key contains
-	// fragment, sorted by name key, and how many match in all. It lists only
-	// deleted recipes if deleted is true, and only the others otherwise.
-	ListRecipes(ctx context.Context, fragment string, deleted bool, page domain.Page) ([]RecipeSummary, int, error)
+	// ListRecipes returns a page of the recipes that filter selects, sorted
+	// by name key, and how many it selects in all.
+	ListRecipes(ctx context.Context, filter RecipeFilter, page domain.Page) ([]RecipeSummary, int, error)
 	// DeleteRecipe marks the recipe deleted, keeping it. It returns ErrNotFound
 	// if there is no recipe with id, or it is already deleted.
 	DeleteRecipe(ctx context.Context, id int64) error
@@ -43,15 +42,43 @@ type RecipePage struct {
 	Total int
 }
 
-// ListRecipes returns a page of the recipes whose name contains name, ignoring
-// case and accents: the deleted ones if deleted is true, and the others
-// otherwise. A nil limit or offset takes its default.
-func (s *Service) ListRecipes(ctx context.Context, name string, deleted bool, limit, offset *int) (RecipePage, error) {
-	page, err := domain.NewPage(limit, offset)
+// RecipeFilter selects recipes for a list.
+type RecipeFilter struct {
+	// NameKey is a fragment of the domain.NameKey of their names.
+	NameKey string
+	// Deleted selects the deleted recipes instead of the others.
+	Deleted bool
+	// Diet, if set, keeps only the recipes that fit it.
+	Diet *domain.Diet
+}
+
+// RecipeQuery is a request for a page of recipes. Unset fields take their
+// defaults.
+type RecipeQuery struct {
+	// Name is a fragment of the names to match, ignoring case and accents.
+	Name    string
+	Deleted bool
+	// Diet keeps only the recipes that fit the diet with this id.
+	Diet          *int64
+	Limit, Offset *int
+}
+
+// ListRecipes returns a page of the recipes that query asks for. A page out of
+// bounds or a missing diet fails with a *domain.ValidationError.
+func (s *Service) ListRecipes(ctx context.Context, query RecipeQuery) (RecipePage, error) {
+	page, err := domain.NewPage(query.Limit, query.Offset)
 	if err != nil {
 		return RecipePage{}, fmt.Errorf("list recipes: %w", err)
 	}
-	items, total, err := s.db.ListRecipes(ctx, domain.NameKey(name), deleted, page)
+	filter := RecipeFilter{NameKey: domain.NameKey(query.Name), Deleted: query.Deleted}
+	if query.Diet != nil {
+		diet, err := s.dietNamedBy(ctx, *query.Diet)
+		if err != nil {
+			return RecipePage{}, fmt.Errorf("list recipes: %w", err)
+		}
+		filter.Diet = &diet
+	}
+	items, total, err := s.db.ListRecipes(ctx, filter, page)
 	if err != nil {
 		return RecipePage{}, fmt.Errorf("list recipes: %w", err)
 	}
