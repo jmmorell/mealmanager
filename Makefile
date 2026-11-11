@@ -3,6 +3,10 @@ TOOL := go tool -modfile=tools/go.mod
 GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
+# Every make run enables the git hooks, so that a fresh clone gets them without
+# a setup step. Outside a git work tree, such as an exported tarball, it does nothing.
+$(shell git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath .githooks)
+
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -73,5 +77,5 @@ prune-branches: ## Switch to an updated main and delete merged branches whose re
 	@scripts/prune-branches.sh
 
 .PHONY: hooks
-hooks: ## Enable the git hooks; run once per clone
+hooks: ## Enable the git hooks; any other target also does it
 	git config core.hooksPath .githooks

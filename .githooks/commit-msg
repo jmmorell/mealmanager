@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Enabled by `make hooks`. Subjects follow Conventional Commits; git's own merge
+# Enabled by any make run. Subjects follow Conventional Commits; git's own merge
 # and autosquash subjects are allowed.
 subject=$(head -n 1 "$1")
 types='feat|fix|refactor|docs|test|chore|build|ci|perf|style|revert'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Enabled by `make hooks`.
+# Enabled by any make run.
 if [[ $(git branch --show-current) == main ]]; then
   echo "Refusing to commit on main: create a branch from main for this task." >&2
   exit 1

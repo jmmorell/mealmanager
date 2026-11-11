@@ -64,6 +64,15 @@ expect_refused "guard refuses a commit while the git hooks are disabled" guard "
 expect_refused "guard refuses a push while the git hooks are disabled" guard "git push"
 expect_ok "guard allows other commands while the git hooks are disabled" guard "git status"
 
+# Makefile: any make target enables the git hooks in a fresh clone.
+git init --quiet "$tmp/fresh"
+make --no-print-directory -C "$tmp/fresh" -f "$root/Makefile" help >/dev/null
+if [[ $(git -C "$tmp/fresh" config core.hooksPath) == .githooks ]]; then
+  pass "make enables the git hooks in a fresh clone"
+else
+  fail "make enables the git hooks in a fresh clone"
+fi
+
 if ((failures > 0)); then
   echo "$failures hook test(s) failed" >&2
   exit 1
