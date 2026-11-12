@@ -15,6 +15,7 @@ type Database interface {
 	Ping(ctx context.Context) error
 	IngredientStore
 	RecipeStore
+	DietStore
 }
 
 // Info identifies the running service.

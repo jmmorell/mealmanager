@@ -51,19 +51,19 @@ type IngredientPage struct {
 	Total int
 }
 
-// NameTakenError means another ingredient already has the name, ignoring case
-// and accents.
-type NameTakenError struct {
+// IngredientNameTakenError means another ingredient already has the name,
+// ignoring case and accents.
+type IngredientNameTakenError struct {
 	Existing domain.Ingredient
 }
 
-func (e *NameTakenError) Error() string {
+func (e *IngredientNameTakenError) Error() string {
 	return fmt.Sprintf("ingredient name taken by ingredient %d", e.Existing.ID)
 }
 
 // CreateIngredient adds an ingredient to the catalogue. It returns a
 // *domain.ValidationError if the description is invalid, and a
-// *NameTakenError if its name is already in use.
+// *IngredientNameTakenError if its name is already in use.
 func (s *Service) CreateIngredient(ctx context.Context, in domain.Ingredient) (domain.Ingredient, error) {
 	ingredient, err := domain.NewIngredient(in)
 	if err != nil {
@@ -108,7 +108,7 @@ func (s *Service) GetIngredient(ctx context.Context, id int64) (domain.Ingredien
 	return ingredient, nil
 }
 
-// checkNameFree returns a *NameTakenError if an ingredient other than self
+// checkNameFree returns a *IngredientNameTakenError if an ingredient other than self
 // has name, ignoring case and accents.
 func (s *Service) checkNameFree(ctx context.Context, name string, self int64) error {
 	existing, err := s.db.GetIngredientByNameKey(ctx, domain.NameKey(name))
@@ -118,7 +118,7 @@ func (s *Service) checkNameFree(ctx context.Context, name string, self int64) er
 	case err != nil:
 		return err
 	case existing.ID != self:
-		return &NameTakenError{Existing: existing}
+		return &IngredientNameTakenError{Existing: existing}
 	}
 	return nil
 }

@@ -142,6 +142,39 @@ func (e IncompleteLineReason) Valid() bool {
 	}
 }
 
+// Defines values for Nutrient.
+const (
+	Carbohydrate Nutrient = "carbohydrate"
+	EnergyKcal   Nutrient = "energy_kcal"
+	Fat          Nutrient = "fat"
+	Protein      Nutrient = "protein"
+	Salt         Nutrient = "salt"
+	Saturates    Nutrient = "saturates"
+	Sugars       Nutrient = "sugars"
+)
+
+// Valid indicates whether the value is a known member of the Nutrient enum.
+func (e Nutrient) Valid() bool {
+	switch e {
+	case Carbohydrate:
+		return true
+	case EnergyKcal:
+		return true
+	case Fat:
+		return true
+	case Protein:
+		return true
+	case Salt:
+		return true
+	case Saturates:
+		return true
+	case Sugars:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Unit.
 const (
 	Cup        Unit = "cup"
@@ -184,6 +217,82 @@ type Allergen string
 // AnimalSource A kind of animal product an ingredient contains.
 type AnimalSource string
 
+// Diet A named set of constraints and goals. A recipe fits a diet when none of
+// its ingredients contains an excluded allergen or animal source.
+//
+// Example: {"excluded_allergens":["cereals_containing_gluten"],"excluded_animal_sources":["meat","fish","shellfish","dairy","egg","honey"],"goals":[{"max":2200,"min":1800,"nutrient":"energy_kcal"},{"max":5,"nutrient":"salt"}],"id":3,"name":"Vegana sense gluten"}
+type Diet struct {
+	// ExcludedAllergens In the order of the EU list, without repeats.
+	ExcludedAllergens     []Allergen     `json:"excluded_allergens"`
+	ExcludedAnimalSources []AnimalSource `json:"excluded_animal_sources"`
+	Goals                 []Goal         `json:"goals"`
+	Id                    int64          `json:"id"`
+	Name                  string         `json:"name"`
+}
+
+// DietFit Whether the recipe fits the diet asked for with `diet`: none of its
+// ingredients, those to taste included, contains anything the diet excludes.
+//
+// Example: {"diet_id":3,"fits":false,"violations":[{"excluded_animal_source":"egg","lines":[0]}]}
+type DietFit struct {
+	DietId int64 `json:"diet_id"`
+	Fits   bool  `json:"fits"`
+
+	// Violations The exclusions the recipe breaks, allergens first, each in canonical order.
+	Violations []Violation `json:"violations"`
+}
+
+// DietInput A diet as a client sends it. The exclusions are sets: send `[]` for none.
+// A diet needs at least one exclusion or goal, and at most one goal per nutrient.
+//
+// Example: {"excluded_allergens":["cereals_containing_gluten"],"excluded_animal_sources":["meat","fish","shellfish","dairy","egg","honey"],"goals":[{"max":2200,"min":1800,"nutrient":"energy_kcal"},{"max":5,"nutrient":"salt"}],"name":"Vegana sense gluten"}
+type DietInput struct {
+	ExcludedAllergens     []Allergen     `json:"excluded_allergens"`
+	ExcludedAnimalSources []AnimalSource `json:"excluded_animal_sources"`
+
+	// Goals Daily goals, which meal plans aim for.
+	Goals *[]Goal `json:"goals,omitempty"`
+
+	// Name Unique among diets, ignoring case and accents.
+	Name string `json:"name"`
+}
+
+// DietList defines model for DietList.
+type DietList struct {
+	Items []Diet `json:"items"`
+
+	// Total How many diets match, across all pages.
+	Total int `json:"total"`
+}
+
+// DietNameTakenProblem defines model for DietNameTakenProblem.
+type DietNameTakenProblem struct {
+	// Code A stable, machine-readable error code. Branch on this rather than on `title` or `detail`.
+	Code string `json:"code"`
+
+	// Detail An explanation of this occurrence.
+	Detail *string `json:"detail,omitempty"`
+
+	// Diet A named set of constraints and goals. A recipe fits a diet when none of
+	// its ingredients contains an excluded allergen or animal source.
+	//
+	//
+	// Example: {"excluded_allergens":["cereals_containing_gluten"],"excluded_animal_sources":["meat","fish","shellfish","dairy","egg","honey"],"goals":[{"max":2200,"min":1800,"nutrient":"energy_kcal"},{"max":5,"nutrient":"salt"}],"id":3,"name":"Vegana sense gluten"}
+	Diet Diet `json:"diet"`
+
+	// Errors The invalid fields, when the request failed validation.
+	Errors *[]FieldError `json:"errors,omitempty"`
+
+	// Status The HTTP status code.
+	Status int `json:"status"`
+
+	// Title A short summary of the problem type.
+	Title string `json:"title"`
+
+	// Type A URI identifying the problem type; `about:blank` when `title` is the HTTP status phrase.
+	Type string `json:"type"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	// Field The path of the invalid field.
@@ -191,6 +300,15 @@ type FieldError struct {
 
 	// Message Why the value is invalid.
 	Message string `json:"message"`
+}
+
+// Goal A daily range on one nutrient, with a min, a max or both.
+type Goal struct {
+	Max *float64 `json:"max,omitempty"`
+	Min *float64 `json:"min,omitempty"`
+
+	// Nutrient One value of the nutrition facts. Energy is in kcal, the rest in grams.
+	Nutrient Nutrient `json:"nutrient"`
 }
 
 // Health defines model for Health.
@@ -223,7 +341,7 @@ type Info struct {
 	Version string `json:"version"`
 }
 
-// Ingredient defines model for Ingredient.
+// Ingredient Example: {"allergens":["eggs"],"animal_sources":["egg"],"id":1,"name":"Ou","nutrition":{"carbohydrate":0.7,"energy_kcal":143,"fat":9.5,"protein":12.6,"salt":0.36,"saturates":3.1,"sugars":0.4},"piece_weight_g":50}
 type Ingredient struct {
 	// Allergens In the order of the EU list, without repeats.
 	Allergens []Allergen `json:"allergens"`
@@ -235,6 +353,8 @@ type Ingredient struct {
 	Name          string         `json:"name"`
 
 	// Nutrition The EU nutrition label values per 100 g. Energy is in kcal, the rest in grams.
+	//
+	// Example: {"carbohydrate":0.7,"energy_kcal":143,"fat":9.5,"protein":12.6,"salt":0.36,"saturates":3.1,"sugars":0.4}
 	Nutrition    *NutritionFacts `json:"nutrition,omitempty"`
 	PieceWeightG *float64        `json:"piece_weight_g,omitempty"`
 }
@@ -263,6 +383,8 @@ type IngredientInUseProblem struct {
 
 // IngredientInput An ingredient as a client sends it. `allergens` and `animal_sources` are
 // sets: send `[]` for none, which for `animal_sources` means plant-based.
+//
+// Example: {"allergens":["eggs"],"animal_sources":["egg"],"name":"Ou","nutrition":{"carbohydrate":0.7,"energy_kcal":143,"fat":9.5,"protein":12.6,"salt":0.36,"saturates":3.1,"sugars":0.4},"piece_weight_g":50}
 type IngredientInput struct {
 	Allergens     []Allergen     `json:"allergens"`
 	AnimalSources []AnimalSource `json:"animal_sources"`
@@ -324,8 +446,10 @@ type IngredientNameTakenProblem struct {
 	Detail *string `json:"detail,omitempty"`
 
 	// Errors The invalid fields, when the request failed validation.
-	Errors     *[]FieldError `json:"errors,omitempty"`
-	Ingredient Ingredient    `json:"ingredient"`
+	Errors *[]FieldError `json:"errors,omitempty"`
+
+	// Ingredient Example: {"allergens":["eggs"],"animal_sources":["egg"],"id":1,"name":"Ou","nutrition":{"carbohydrate":0.7,"energy_kcal":143,"fat":9.5,"protein":12.6,"salt":0.36,"saturates":3.1,"sugars":0.4},"piece_weight_g":50}
+	Ingredient Ingredient `json:"ingredient"`
 
 	// Status The HTTP status code.
 	Status int `json:"status"`
@@ -337,7 +461,12 @@ type IngredientNameTakenProblem struct {
 	Type string `json:"type"`
 }
 
+// Nutrient One value of the nutrition facts. Energy is in kcal, the rest in grams.
+type Nutrient string
+
 // NutritionFacts The EU nutrition label values per 100 g. Energy is in kcal, the rest in grams.
+//
+// Example: {"carbohydrate":0.7,"energy_kcal":143,"fat":9.5,"protein":12.6,"salt":0.36,"saturates":3.1,"sugars":0.4}
 type NutritionFacts struct {
 	Carbohydrate float64 `json:"carbohydrate"`
 	EnergyKcal   float64 `json:"energy_kcal"`
@@ -401,17 +530,26 @@ type Problem struct {
 
 // Recipe A stored recipe with the values computed from its ingredients, which
 // always reflect the current catalogue.
+//
+// Example: {"allergens":["eggs"],"animal_sources":["egg"],"cook_minutes":20,"id":7,"lines":[{"ingredient_id":1,"ingredient_name":"Ou","quantity":6,"unit":"piece"},{"ingredient_id":2,"ingredient_name":"Patata","note":"a daus","quantity":0.6,"unit":"kg"},{"ingredient_id":3,"ingredient_name":"Sal"}],"name":"Truita de patates","nutrition_per_serving":{"carbohydrate":26.03,"complete":false,"energy_kcal":222.75,"energy_kj":931.99,"fat":7.28,"incomplete_lines":[{"line":2,"reason":"no_quantity"}],"protein":12.45,"salt":0.27,"saturates":2.33,"sugars":1.5},"prep_minutes":15,"servings":4,"steps":["Fregir les patates.","Batre els ous i barrejar-ho.","Quallar la truita."]}
 type Recipe struct {
 	// Allergens The allergens of all its ingredients, including those to taste, in the order of the EU list.
 	Allergens []Allergen `json:"allergens"`
 
 	// AnimalSources The animal sources of all its ingredients. Empty when the recipe is plant-based.
-	AnimalSources []AnimalSource   `json:"animal_sources"`
-	CookMinutes   *int             `json:"cook_minutes,omitempty"`
-	Description   *string          `json:"description,omitempty"`
-	Id            int64            `json:"id"`
-	Lines         []IngredientLine `json:"lines"`
-	Name          string           `json:"name"`
+	AnimalSources []AnimalSource `json:"animal_sources"`
+	CookMinutes   *int           `json:"cook_minutes,omitempty"`
+	Description   *string        `json:"description,omitempty"`
+
+	// DietFit Whether the recipe fits the diet asked for with `diet`: none of its
+	// ingredients, those to taste included, contains anything the diet excludes.
+	//
+	//
+	// Example: {"diet_id":3,"fits":false,"violations":[{"excluded_animal_source":"egg","lines":[0]}]}
+	DietFit *DietFit         `json:"diet_fit,omitempty"`
+	Id      int64            `json:"id"`
+	Lines   []IngredientLine `json:"lines"`
+	Name    string           `json:"name"`
 
 	// NutritionPerServing The nutrition of one serving, rounded to hundredths, over the lines that
 	// count. Energy is in kcal and kJ, the rest in grams. Unless `complete`,
@@ -424,6 +562,8 @@ type Recipe struct {
 }
 
 // RecipeInput A recipe as a client sends it. The same ingredient may appear on several lines.
+//
+// Example: {"cook_minutes":20,"lines":[{"ingredient_id":1,"quantity":6,"unit":"piece"},{"ingredient_id":2,"note":"a daus","quantity":0.6,"unit":"kg"},{"ingredient_id":3}],"name":"Truita de patates","prep_minutes":15,"servings":4,"steps":["Fregir les patates.","Batre els ous i barrejar-ho.","Quallar la truita."]}
 type RecipeInput struct {
 	CookMinutes *int                  `json:"cook_minutes,omitempty"`
 	Description *string               `json:"description,omitempty"`
@@ -447,7 +587,7 @@ type RecipeList struct {
 	Total int `json:"total"`
 }
 
-// RecipeSummary defines model for RecipeSummary.
+// RecipeSummary Example: {"id":7,"name":"Truita de patates","servings":4}
 type RecipeSummary struct {
 	Id       int64  `json:"id"`
 	Name     string `json:"name"`
@@ -466,6 +606,18 @@ type RecipeUse struct {
 // tablespoons (15 ml), teaspoons (5 ml), cups (250 ml) or pieces.
 type Unit string
 
+// Violation One exclusion the recipe breaks, with exactly one of `excluded_allergen` or `excluded_animal_source`.
+type Violation struct {
+	// ExcludedAllergen One of the 14 allergens that EU law requires food to declare.
+	ExcludedAllergen *Allergen `json:"excluded_allergen,omitempty"`
+
+	// ExcludedAnimalSource A kind of animal product an ingredient contains.
+	ExcludedAnimalSource *AnimalSource `json:"excluded_animal_source,omitempty"`
+
+	// Lines The indices in `lines` of the lines whose ingredients contain it.
+	Lines []int `json:"lines"`
+}
+
 // Id defines model for Id.
 type Id = int64
 
@@ -478,10 +630,13 @@ type Name = string
 // Offset defines model for Offset.
 type Offset = int
 
-// IngredientInUse defines model for IngredientInUse.
+// DietNameTaken Example: {"code":"diet_name_taken","detail":"Another diet has this name.","diet":{"excluded_allergens":[],"excluded_animal_sources":["meat"],"goals":[],"id":3,"name":"Vegana sense gluten"},"status":409,"title":"Conflict","type":"about:blank"}
+type DietNameTaken = DietNameTakenProblem
+
+// IngredientInUse Example: {"code":"ingredient_in_use","detail":"Recipes use this ingredient. Change them first.","recipes":[{"deleted":false,"id":7,"name":"Truita de patates"}],"status":409,"title":"Conflict","type":"about:blank"}
 type IngredientInUse = IngredientInUseProblem
 
-// IngredientNameTaken defines model for IngredientNameTaken.
+// IngredientNameTaken Example: {"code":"ingredient_name_taken","detail":"Another ingredient has this name. Reuse it.","ingredient":{"allergens":["eggs"],"animal_sources":["egg"],"id":1,"name":"Ou"},"status":409,"title":"Conflict","type":"about:blank"}
 type IngredientNameTaken = IngredientNameTakenProblem
 
 // InternalError An RFC 9457 problem document.
@@ -498,6 +653,18 @@ type ServiceUnavailable = Problem
 
 // Unauthorized An RFC 9457 problem document.
 type Unauthorized = Problem
+
+// ListDietsParams defines parameters for ListDiets.
+type ListDietsParams struct {
+	// Name Only names containing this fragment, ignoring case and accents.
+	Name *Name `form:"name,omitempty" json:"name,omitempty"`
+
+	// Limit The page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset How many matches to skip.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
 
 // ListIngredientsParams defines parameters for ListIngredients.
 type ListIngredientsParams struct {
@@ -519,6 +686,10 @@ type ListRecipesParams struct {
 	// Deleted List only the deleted recipes, to find one to restore, instead of the others.
 	Deleted *bool `form:"deleted,omitempty" json:"deleted,omitempty"`
 
+	// Diet Keep only the recipes that fit this diet: none of their ingredients,
+	// those to taste included, contains anything it excludes.
+	Diet *int64 `form:"diet,omitempty" json:"diet,omitempty"`
+
 	// Limit The page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -528,10 +699,19 @@ type ListRecipesParams struct {
 
 // GetRecipeParams defines parameters for GetRecipe.
 type GetRecipeParams struct {
+	// Diet Say whether the recipe fits this diet, in `diet_fit`.
+	Diet *int64 `form:"diet,omitempty" json:"diet,omitempty"`
+
 	// Servings Scale the quantities to this number of servings. Lines to taste and
 	// the nutrition per serving stay the same; the stored recipe does not change.
 	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
 }
+
+// CreateDietJSONRequestBody defines body for CreateDiet for application/json ContentType.
+type CreateDietJSONRequestBody = DietInput
+
+// ReplaceDietJSONRequestBody defines body for ReplaceDiet for application/json ContentType.
+type ReplaceDietJSONRequestBody = DietInput
 
 // CreateIngredientJSONRequestBody defines body for CreateIngredient for application/json ContentType.
 type CreateIngredientJSONRequestBody = IngredientInput
@@ -550,6 +730,21 @@ type ServerInterface interface {
 	// GetHealth Check that the service can reach its database
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListDiets List or search diets
+	// (GET /v1/diets)
+	ListDiets(w http.ResponseWriter, r *http.Request, params ListDietsParams)
+	// CreateDiet Add a diet
+	// (POST /v1/diets)
+	CreateDiet(w http.ResponseWriter, r *http.Request)
+	// DeleteDiet Delete a diet for good
+	// (DELETE /v1/diets/{id})
+	DeleteDiet(w http.ResponseWriter, r *http.Request, id Id)
+	// GetDiet Get a diet
+	// (GET /v1/diets/{id})
+	GetDiet(w http.ResponseWriter, r *http.Request, id Id)
+	// ReplaceDiet Replace a diet as a whole
+	// (PUT /v1/diets/{id})
+	ReplaceDiet(w http.ResponseWriter, r *http.Request, id Id)
 	// GetInfo Get the service name and version
 	// (GET /v1/info)
 	GetInfo(w http.ResponseWriter, r *http.Request)
@@ -602,6 +797,157 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDiets operation middleware
+func (siw *ServerInterfaceWrapper) ListDiets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDietsParams
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDiets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDiet operation middleware
+func (siw *ServerInterfaceWrapper) CreateDiet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDiet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDiet operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDiet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDiet(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDiet operation middleware
+func (siw *ServerInterfaceWrapper) GetDiet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDiet(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceDiet operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceDiet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceDiet(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -811,6 +1157,19 @@ func (siw *ServerInterfaceWrapper) ListRecipes(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "diet" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "diet", r.URL.Query(), &params.Diet, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "diet"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "diet", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -905,6 +1264,19 @@ func (siw *ServerInterfaceWrapper) GetRecipe(w http.ResponseWriter, r *http.Requ
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetRecipeParams
+
+	// ------------- Optional query parameter "diet" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "diet", r.URL.Query(), &params.Diet, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "diet"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "diet", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "servings" -------------
 
@@ -1115,9 +1487,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/recipes/{id}", wrapper.GetRecipe)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/recipes/{id}", wrapper.ReplaceRecipe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/recipes/{id}/restore", wrapper.RestoreRecipe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/diets", wrapper.ListDiets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/diets", wrapper.CreateDiet)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/diets/{id}", wrapper.DeleteDiet)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/diets/{id}", wrapper.GetDiet)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/diets/{id}", wrapper.ReplaceDiet)
 
 	return m
 }
+
+type DietNameTakenApplicationProblemPlusJSONResponse DietNameTakenProblem
 
 type IngredientInUseApplicationProblemPlusJSONResponse IngredientInUseProblem
 
@@ -1189,6 +1568,446 @@ func (response GetHealth503ApplicationProblemPlusJSONResponse) VisitGetHealthRes
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDietsRequestObject struct {
+	Params ListDietsParams
+}
+
+type ListDietsResponseObject interface {
+	VisitListDietsResponse(w http.ResponseWriter) error
+}
+
+type ListDiets200JSONResponse DietList
+
+func (response ListDiets200JSONResponse) VisitListDietsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDiets400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListDiets400ApplicationProblemPlusJSONResponse) VisitListDietsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDiets401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListDiets401ApplicationProblemPlusJSONResponse) VisitListDietsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDiets500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ListDiets500ApplicationProblemPlusJSONResponse) VisitListDietsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDietRequestObject struct {
+	Body *CreateDietJSONRequestBody
+}
+
+type CreateDietResponseObject interface {
+	VisitCreateDietResponse(w http.ResponseWriter) error
+}
+
+type CreateDiet201JSONResponse Diet
+
+func (response CreateDiet201JSONResponse) VisitCreateDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDiet400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDiet400ApplicationProblemPlusJSONResponse) VisitCreateDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDiet401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDiet401ApplicationProblemPlusJSONResponse) VisitCreateDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDiet409ApplicationProblemPlusJSONResponse struct {
+	DietNameTakenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDiet409ApplicationProblemPlusJSONResponse) VisitCreateDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDiet500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDiet500ApplicationProblemPlusJSONResponse) VisitCreateDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDietRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DeleteDietResponseObject interface {
+	VisitDeleteDietResponse(w http.ResponseWriter) error
+}
+
+type DeleteDiet204Response struct {
+}
+
+func (response DeleteDiet204Response) VisitDeleteDietResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDiet400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDiet400ApplicationProblemPlusJSONResponse) VisitDeleteDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDiet401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDiet401ApplicationProblemPlusJSONResponse) VisitDeleteDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDiet404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDiet404ApplicationProblemPlusJSONResponse) VisitDeleteDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDiet500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDiet500ApplicationProblemPlusJSONResponse) VisitDeleteDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDietRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetDietResponseObject interface {
+	VisitGetDietResponse(w http.ResponseWriter) error
+}
+
+type GetDiet200JSONResponse Diet
+
+func (response GetDiet200JSONResponse) VisitGetDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiet400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetDiet400ApplicationProblemPlusJSONResponse) VisitGetDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiet401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetDiet401ApplicationProblemPlusJSONResponse) VisitGetDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiet404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetDiet404ApplicationProblemPlusJSONResponse) VisitGetDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiet500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetDiet500ApplicationProblemPlusJSONResponse) VisitGetDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceDietRequestObject struct {
+	Id   Id `json:"id"`
+	Body *ReplaceDietJSONRequestBody
+}
+
+type ReplaceDietResponseObject interface {
+	VisitReplaceDietResponse(w http.ResponseWriter) error
+}
+
+type ReplaceDiet200JSONResponse Diet
+
+func (response ReplaceDiet200JSONResponse) VisitReplaceDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceDiet400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceDiet400ApplicationProblemPlusJSONResponse) VisitReplaceDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceDiet401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceDiet401ApplicationProblemPlusJSONResponse) VisitReplaceDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceDiet404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceDiet404ApplicationProblemPlusJSONResponse) VisitReplaceDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceDiet409ApplicationProblemPlusJSONResponse struct {
+	DietNameTakenApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceDiet409ApplicationProblemPlusJSONResponse) VisitReplaceDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceDiet500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceDiet500ApplicationProblemPlusJSONResponse) VisitReplaceDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2202,6 +3021,21 @@ type StrictServerInterface interface {
 	// GetHealth Check that the service can reach its database
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListDiets List or search diets
+	// (GET /v1/diets)
+	ListDiets(ctx context.Context, request ListDietsRequestObject) (ListDietsResponseObject, error)
+	// CreateDiet Add a diet
+	// (POST /v1/diets)
+	CreateDiet(ctx context.Context, request CreateDietRequestObject) (CreateDietResponseObject, error)
+	// DeleteDiet Delete a diet for good
+	// (DELETE /v1/diets/{id})
+	DeleteDiet(ctx context.Context, request DeleteDietRequestObject) (DeleteDietResponseObject, error)
+	// GetDiet Get a diet
+	// (GET /v1/diets/{id})
+	GetDiet(ctx context.Context, request GetDietRequestObject) (GetDietResponseObject, error)
+	// ReplaceDiet Replace a diet as a whole
+	// (PUT /v1/diets/{id})
+	ReplaceDiet(ctx context.Context, request ReplaceDietRequestObject) (ReplaceDietResponseObject, error)
 	// GetInfo Get the service name and version
 	// (GET /v1/info)
 	GetInfo(ctx context.Context, request GetInfoRequestObject) (GetInfoResponseObject, error)
@@ -2296,6 +3130,148 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDiets operation middleware
+func (sh *strictHandler) ListDiets(w http.ResponseWriter, r *http.Request, params ListDietsParams) {
+	var request ListDietsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDiets(ctx, request.(ListDietsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDiets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDietsResponseObject); ok {
+		if err := validResponse.VisitListDietsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDiet operation middleware
+func (sh *strictHandler) CreateDiet(w http.ResponseWriter, r *http.Request) {
+	var request CreateDietRequestObject
+
+	var body CreateDietJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateDiet(ctx, request.(CreateDietRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDiet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDietResponseObject); ok {
+		if err := validResponse.VisitCreateDietResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDiet operation middleware
+func (sh *strictHandler) DeleteDiet(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DeleteDietRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteDiet(ctx, request.(DeleteDietRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDiet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDietResponseObject); ok {
+		if err := validResponse.VisitDeleteDietResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDiet operation middleware
+func (sh *strictHandler) GetDiet(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetDietRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDiet(ctx, request.(GetDietRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDiet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDietResponseObject); ok {
+		if err := validResponse.VisitGetDietResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceDiet operation middleware
+func (sh *strictHandler) ReplaceDiet(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ReplaceDietRequestObject
+
+	request.Id = id
+
+	var body ReplaceDietJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceDiet(ctx, request.(ReplaceDietRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceDiet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceDietResponseObject); ok {
+		if err := validResponse.VisitReplaceDietResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2643,85 +3619,109 @@ func (sh *strictHandler) RestoreRecipe(w http.ResponseWriter, r *http.Request, i
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

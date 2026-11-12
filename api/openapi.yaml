@@ -28,6 +28,8 @@ tags:
     description: The shared catalogue of ingredients that recipes refer to.
   - name: recipes
     description: Recipes, built from ingredients of the catalogue.
+  - name: diets
+    description: Named sets of constraints and goals that recipes and meal plans are checked against.
 paths:
   /healthz:
     get:
@@ -199,6 +201,14 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: diet
+          in: query
+          description: |
+            Keep only the recipes that fit this diet: none of their ingredients,
+            those to taste included, contains anything it excludes.
+          schema:
+            type: integer
+            format: int64
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:
@@ -245,6 +255,12 @@ paths:
       summary: Get a recipe
       tags: [recipes]
       parameters:
+        - name: diet
+          in: query
+          description: Say whether the recipe fits this diet, in `diet_fit`.
+          schema:
+            type: integer
+            format: int64
         - name: servings
           in: query
           description: |
@@ -324,6 +340,118 @@ paths:
       responses:
         "204":
           description: The recipe is restored.
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/diets:
+    get:
+      operationId: listDiets
+      summary: List or search diets
+      description: Sorted by name, ignoring case and accents.
+      tags: [diets]
+      parameters:
+        - $ref: "#/components/parameters/Name"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: A page of diets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DietList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createDiet
+      summary: Add a diet
+      tags: [diets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DietInput"
+      responses:
+        "201":
+          description: The stored diet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diet"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/DietNameTaken"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/diets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getDiet
+      summary: Get a diet
+      tags: [diets]
+      responses:
+        "200":
+          description: The diet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diet"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: replaceDiet
+      summary: Replace a diet as a whole
+      tags: [diets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DietInput"
+      responses:
+        "200":
+          description: The stored diet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diet"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/DietNameTaken"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteDiet
+      summary: Delete a diet for good
+      tags: [diets]
+      responses:
+        "204":
+          description: The diet is deleted.
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -414,6 +542,14 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/IngredientInUseProblem"
+    DietNameTaken:
+      description: |
+        Another diet has the same name, ignoring case and accents. Code
+        `diet_name_taken`; `diet` is the existing one.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/DietNameTakenProblem"
     Unauthorized:
       description: The API key is missing or invalid.
       headers:
@@ -512,6 +648,14 @@ components:
         sugars: {type: number, format: double, minimum: 0}
         protein: {type: number, format: double, minimum: 0}
         salt: {type: number, format: double, minimum: 0}
+      example:
+        energy_kcal: 143
+        fat: 9.5
+        saturates: 3.1
+        carbohydrate: 0.7
+        sugars: 0.4
+        protein: 12.6
+        salt: 0.36
     NutritionFactsInput:
       type: object
       description: |
@@ -560,6 +704,12 @@ components:
           exclusiveMinimum: true
           minimum: 0
           description: The weight of one piece. Without it, recipes cannot count lines measured in pieces.
+      example:
+        name: Ou
+        allergens: [eggs]
+        animal_sources: [egg]
+        nutrition: {energy_kcal: 143, fat: 9.5, saturates: 3.1, carbohydrate: 0.7, sugars: 0.4, protein: 12.6, salt: 0.36}
+        piece_weight_g: 50
     Ingredient:
       type: object
       additionalProperties: false
@@ -588,6 +738,13 @@ components:
         piece_weight_g:
           type: number
           format: double
+      example:
+        id: 1
+        name: Ou
+        allergens: [eggs]
+        animal_sources: [egg]
+        nutrition: {energy_kcal: 143, fat: 9.5, saturates: 3.1, carbohydrate: 0.7, sugars: 0.4, protein: 12.6, salt: 0.36}
+        piece_weight_g: 50
     IngredientList:
       type: object
       additionalProperties: false
@@ -662,6 +819,16 @@ components:
           items:
             type: string
             minLength: 1
+      example:
+        name: Truita de patates
+        servings: 4
+        prep_minutes: 15
+        cook_minutes: 20
+        lines:
+          - {ingredient_id: 1, quantity: 6, unit: piece}
+          - {ingredient_id: 2, quantity: 0.6, unit: kg, note: a daus}
+          - {ingredient_id: 3}
+        steps: [Fregir les patates., Batre els ous i barrejar-ho., Quallar la truita.]
     IngredientLine:
       type: object
       additionalProperties: false
@@ -722,6 +889,32 @@ components:
             $ref: "#/components/schemas/AnimalSource"
         nutrition_per_serving:
           $ref: "#/components/schemas/NutritionPerServing"
+        diet_fit:
+          $ref: "#/components/schemas/DietFit"
+      example:
+        id: 7
+        name: Truita de patates
+        servings: 4
+        prep_minutes: 15
+        cook_minutes: 20
+        lines:
+          - {ingredient_id: 1, ingredient_name: Ou, quantity: 6, unit: piece}
+          - {ingredient_id: 2, ingredient_name: Patata, quantity: 0.6, unit: kg, note: a daus}
+          - {ingredient_id: 3, ingredient_name: Sal}
+        steps: [Fregir les patates., Batre els ous i barrejar-ho., Quallar la truita.]
+        allergens: [eggs]
+        animal_sources: [egg]
+        nutrition_per_serving:
+          energy_kcal: 222.75
+          energy_kj: 931.99
+          fat: 7.28
+          saturates: 2.33
+          carbohydrate: 26.03
+          sugars: 1.5
+          protein: 12.45
+          salt: 0.27
+          complete: false
+          incomplete_lines: [{line: 2, reason: no_quantity}]
     RecipeSummary:
       type: object
       additionalProperties: false
@@ -734,6 +927,10 @@ components:
           type: string
         servings:
           type: integer
+      example:
+        id: 7
+        name: Truita de patates
+        servings: 4
     RecipeList:
       type: object
       additionalProperties: false
@@ -785,6 +982,141 @@ components:
         reason:
           type: string
           enum: [no_quantity, no_nutrition, no_piece_weight]
+    Nutrient:
+      type: string
+      description: One value of the nutrition facts. Energy is in kcal, the rest in grams.
+      enum: [energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt]
+    Goal:
+      type: object
+      additionalProperties: false
+      description: A daily range on one nutrient, with a min, a max or both.
+      required: [nutrient]
+      properties:
+        nutrient:
+          $ref: "#/components/schemas/Nutrient"
+        min:
+          type: number
+          format: double
+          minimum: 0
+        max:
+          type: number
+          format: double
+          minimum: 0
+    DietInput:
+      type: object
+      description: |
+        A diet as a client sends it. The exclusions are sets: send `[]` for none.
+        A diet needs at least one exclusion or goal, and at most one goal per nutrient.
+      required: [name, excluded_allergens, excluded_animal_sources]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Unique among diets, ignoring case and accents.
+        excluded_allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        excluded_animal_sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnimalSource"
+        goals:
+          type: array
+          description: Daily goals, which meal plans aim for.
+          items:
+            $ref: "#/components/schemas/Goal"
+      example:
+        name: Vegana sense gluten
+        excluded_allergens: [cereals_containing_gluten]
+        excluded_animal_sources: [meat, fish, shellfish, dairy, egg, honey]
+        goals:
+          - {nutrient: energy_kcal, min: 1800, max: 2200}
+          - {nutrient: salt, max: 5}
+    Diet:
+      type: object
+      additionalProperties: false
+      description: |
+        A named set of constraints and goals. A recipe fits a diet when none of
+        its ingredients contains an excluded allergen or animal source.
+      required: [id, name, excluded_allergens, excluded_animal_sources, goals]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        excluded_allergens:
+          type: array
+          description: In the order of the EU list, without repeats.
+          items:
+            $ref: "#/components/schemas/Allergen"
+        excluded_animal_sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnimalSource"
+        goals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Goal"
+      example:
+        id: 3
+        name: Vegana sense gluten
+        excluded_allergens: [cereals_containing_gluten]
+        excluded_animal_sources: [meat, fish, shellfish, dairy, egg, honey]
+        goals:
+          - {nutrient: energy_kcal, min: 1800, max: 2200}
+          - {nutrient: salt, max: 5}
+    DietList:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Diet"
+        total:
+          type: integer
+          description: How many diets match, across all pages.
+    DietFit:
+      type: object
+      additionalProperties: false
+      description: |
+        Whether the recipe fits the diet asked for with `diet`: none of its
+        ingredients, those to taste included, contains anything the diet excludes.
+      required: [diet_id, fits, violations]
+      properties:
+        diet_id:
+          type: integer
+          format: int64
+        fits:
+          type: boolean
+        violations:
+          type: array
+          description: The exclusions the recipe breaks, allergens first, each in canonical order.
+          items:
+            $ref: "#/components/schemas/Violation"
+      example:
+        diet_id: 3
+        fits: false
+        violations: [{excluded_animal_source: egg, lines: [0]}]
+    Violation:
+      type: object
+      additionalProperties: false
+      description: One exclusion the recipe breaks, with exactly one of `excluded_allergen` or `excluded_animal_source`.
+      required: [lines]
+      properties:
+        excluded_allergen:
+          $ref: "#/components/schemas/Allergen"
+        excluded_animal_source:
+          $ref: "#/components/schemas/AnimalSource"
+        lines:
+          type: array
+          description: The indices in `lines` of the lines whose ingredients contain it.
+          items:
+            type: integer
     Problem:
       type: object
       description: An RFC 9457 problem document.
@@ -818,6 +1150,13 @@ components:
           properties:
             ingredient:
               $ref: "#/components/schemas/Ingredient"
+      example:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: ingredient_name_taken
+        detail: Another ingredient has this name. Reuse it.
+        ingredient: {id: 1, name: Ou, allergens: [eggs], animal_sources: [egg]}
     IngredientInUseProblem:
       allOf:
         - $ref: "#/components/schemas/Problem"
@@ -828,6 +1167,13 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/RecipeUse"
+      example:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: ingredient_in_use
+        detail: Recipes use this ingredient. Change them first.
+        recipes: [{id: 7, name: Truita de patates, deleted: false}]
     RecipeUse:
       type: object
       additionalProperties: false
@@ -842,6 +1188,21 @@ components:
         deleted:
           type: boolean
           description: Whether the recipe is deleted; restore it to change it.
+    DietNameTakenProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [diet]
+          properties:
+            diet:
+              $ref: "#/components/schemas/Diet"
+      example:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: diet_name_taken
+        detail: Another diet has this name.
+        diet: {id: 3, name: Vegana sense gluten, excluded_allergens: [], excluded_animal_sources: [meat], goals: []}
     FieldError:
       type: object
       additionalProperties: false

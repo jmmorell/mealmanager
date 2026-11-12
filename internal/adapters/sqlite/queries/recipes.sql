@@ -48,3 +48,30 @@ WHERE id = ? AND deleted_at IS NULL;
 
 -- name: RestoreRecipe :execrows
 UPDATE recipes SET deleted_at = NULL WHERE id = ?;
+
+-- name: ListRecipesFittingDiet :many
+-- Like ListRecipes, keeping only the recipes with no line whose ingredient
+-- contains a value of excluded_allergens or excluded_animal_sources, which are
+-- JSON arrays.
+SELECT r.id, r.name, r.servings FROM recipes r
+WHERE ((r.deleted_at IS NOT NULL) = CAST(sqlc.arg(deleted) AS BOOLEAN))
+  AND (NOT EXISTS (
+    SELECT 1 FROM recipe_lines l JOIN ingredients i ON i.id = l.ingredient_id
+    WHERE l.recipe_id = r.id
+      AND (EXISTS (SELECT 1 FROM json_each(i.allergens) a JOIN json_each(CAST(sqlc.arg(excluded_allergens) AS TEXT)) x ON x.value = a.value)
+        OR EXISTS (SELECT 1 FROM json_each(i.animal_sources) s JOIN json_each(CAST(sqlc.arg(excluded_animal_sources) AS TEXT)) y ON y.value = s.value))
+  ))
+  AND (r.name_key LIKE sqlc.arg(pattern) ESCAPE '\')
+ORDER BY r.name_key, r.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountRecipesFittingDiet :one
+SELECT count(*) FROM recipes r
+WHERE ((r.deleted_at IS NOT NULL) = CAST(sqlc.arg(deleted) AS BOOLEAN))
+  AND (NOT EXISTS (
+    SELECT 1 FROM recipe_lines l JOIN ingredients i ON i.id = l.ingredient_id
+    WHERE l.recipe_id = r.id
+      AND (EXISTS (SELECT 1 FROM json_each(i.allergens) a JOIN json_each(CAST(sqlc.arg(excluded_allergens) AS TEXT)) x ON x.value = a.value)
+        OR EXISTS (SELECT 1 FROM json_each(i.animal_sources) s JOIN json_each(CAST(sqlc.arg(excluded_animal_sources) AS TEXT)) y ON y.value = s.value))
+  ))
+  AND (r.name_key LIKE sqlc.arg(pattern) ESCAPE '\');

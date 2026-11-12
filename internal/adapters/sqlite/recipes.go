@@ -114,19 +114,47 @@ func (db *DB) GetRecipe(ctx context.Context, id int64) (domain.Recipe, error) {
 	return recipe, nil
 }
 
-// ListRecipes returns a page of the recipes, deleted or not as deleted says,
-// whose name key contains fragment, and how many match in all.
-func (db *DB) ListRecipes(ctx context.Context, fragment string, deleted bool, page domain.Page) ([]app.RecipeSummary, int, error) {
-	pattern := containing(fragment)
+// ListRecipes returns a page of the recipes that filter selects, and how
+// many it selects in all.
+func (db *DB) ListRecipes(ctx context.Context, filter app.RecipeFilter, page domain.Page) ([]app.RecipeSummary, int, error) {
+	pattern := containing(filter.NameKey)
+	if filter.Diet != nil {
+		return db.listRecipesFitting(ctx, pattern, filter, page)
+	}
 	rows, err := db.queries.ListRecipes(ctx, sqlcgen.ListRecipesParams{
-		Deleted: deleted, Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
+		Deleted: filter.Deleted, Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("list recipes: %w", err)
 	}
-	total, err := db.queries.CountRecipes(ctx, sqlcgen.CountRecipesParams{Deleted: deleted, Pattern: pattern})
+	total, err := db.queries.CountRecipes(ctx, sqlcgen.CountRecipesParams{Deleted: filter.Deleted, Pattern: pattern})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count recipes: %w", err)
+	}
+	items := make([]app.RecipeSummary, len(rows))
+	for i, row := range rows {
+		items[i] = app.RecipeSummary{ID: row.ID, Name: row.Name, Servings: int(row.Servings)}
+	}
+	return items, int(total), nil
+}
+
+func (db *DB) listRecipesFitting(ctx context.Context, pattern string, filter app.RecipeFilter, page domain.Page) ([]app.RecipeSummary, int, error) {
+	c, err := dietColumnsOf(*filter.Diet)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := db.queries.ListRecipesFittingDiet(ctx, sqlcgen.ListRecipesFittingDietParams{
+		Deleted: filter.Deleted, ExcludedAllergens: c.excludedAllergens, ExcludedAnimalSources: c.excludedAnimalSources,
+		Pattern: pattern, RowLimit: int64(page.Limit), RowOffset: int64(page.Offset),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list recipes fitting diet %d: %w", filter.Diet.ID, err)
+	}
+	total, err := db.queries.CountRecipesFittingDiet(ctx, sqlcgen.CountRecipesFittingDietParams{
+		Deleted: filter.Deleted, ExcludedAllergens: c.excludedAllergens, ExcludedAnimalSources: c.excludedAnimalSources, Pattern: pattern,
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("count recipes fitting diet %d: %w", filter.Diet.ID, err)
 	}
 	items := make([]app.RecipeSummary, len(rows))
 	for i, row := range rows {

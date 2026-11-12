@@ -38,8 +38,9 @@ func sendProblem(w http.ResponseWriter, status int, problem any) {
 // errors as they are, and this is the one place that turns them into problems.
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var invalid *domain.ValidationError
-	var nameTaken *app.NameTakenError
+	var nameTaken *app.IngredientNameTakenError
 	var inUse *app.InUseError
+	var dietNameTaken *app.DietNameTakenError
 	switch {
 	case errors.As(err, &invalid):
 		sendProblem(w, http.StatusBadRequest, invalidProblem("The request is invalid. Read errors to correct it.", invalid.Fields))
@@ -50,6 +51,14 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		}{
 			newProblem(http.StatusConflict, "ingredient_name_taken", "Another ingredient has this name. Reuse it."),
 			ingredientToAPI(nameTaken.Existing),
+		})
+	case errors.As(err, &dietNameTaken):
+		sendProblem(w, http.StatusConflict, struct {
+			api.Problem
+			Diet api.Diet `json:"diet"`
+		}{
+			newProblem(http.StatusConflict, "diet_name_taken", "Another diet has this name."),
+			dietToAPI(dietNameTaken.Existing),
 		})
 	case errors.As(err, &inUse):
 		recipes := make([]api.RecipeUse, len(inUse.Recipes))
