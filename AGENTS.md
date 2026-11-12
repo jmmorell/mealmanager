@@ -19,7 +19,7 @@ On a new clone, any `make` target enables the git hooks. Ask the user to copy `.
 
 ## Git
 
-Work on one branch per task, created from `main`, with Conventional Commits; the git hooks refuse commits on `main`, pushes to `main` and other commit subjects, and must not be skipped. Commit freely; the user authorizes each push, PR and merge. After a PR is merged, run `make prune-branches`.
+Work on one branch per task, created from `main`, with Conventional Commits; the git hooks refuse commits on `main`, pushes to `main` and other commit subjects, and must not be skipped. Commit freely; the user authorizes each push, PR and merge. Run each of them, and each `gh issue create`, as a command of its own, and confirm it succeeded before the next step builds on it. After a PR is merged, run `make prune-branches`.
 
 ## Read when relevant
 

@@ -49,7 +49,9 @@ test: ## Run all tests
 
 .PHONY: test-hooks
 test-hooks: ## Test the git hooks and the Claude Code git guard
-	@scripts/test-hooks.sh >/dev/null
+# Git exports GIT_DIR to its hooks, and pre-push runs this target: the tests
+# must ignore it and use their own repositories. /dev/null can't be a repository.
+	@GIT_DIR=/dev/null scripts/test-hooks.sh >/dev/null
 
 .PHONY: secrets
 secrets: ## Scan the whole git history for leaked secrets
