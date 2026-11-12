@@ -14,7 +14,7 @@ help: ## Show this help
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
 .PHONY: check
-check: generate-check tidy-check fmt-check lint test test-hooks ## Run every check; the definition of done and of CI
+check: generate-check tidy-check fmt-check lint test vulncheck test-hooks ## Run every check; the definition of done and of CI
 
 .PHONY: generate
 generate: ## Regenerate code from api/openapi.yaml and the SQL files
@@ -47,8 +47,19 @@ lint: ## Run the linters, including the hexagon's import rules
 test: ## Run all tests
 	go test ./...
 
+.PHONY: vulncheck
+vulncheck: ## Fail if the code reaches a known vulnerability; SKIP_VULNCHECK=1 skips it, except in CI
+ifeq ($(SKIP_VULNCHECK),1)
+ifeq ($(CI),true)
+	$(error SKIP_VULNCHECK is not allowed in CI)
+endif
+	@echo "warning: govulncheck skipped; the code is not checked for known vulnerabilities" >&2
+else
+	$(TOOL) govulncheck ./...
+endif
+
 .PHONY: test-hooks
-test-hooks: ## Test the git hooks and the Claude Code git guard
+test-hooks: ## Test the git hooks, the Claude Code git guard and the Makefile
 # Git exports GIT_DIR to its hooks, and pre-push runs this target: the tests
 # must ignore it and use their own repositories. /dev/null can't be a repository.
 	@GIT_DIR=/dev/null scripts/test-hooks.sh >/dev/null
