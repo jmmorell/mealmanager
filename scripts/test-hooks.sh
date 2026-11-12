@@ -54,12 +54,16 @@ guard() {
   jq -n --arg c "$1" '{tool_input: {command: $c}}' |
     CLAUDE_PROJECT_DIR="$tmp/repo" "$root/.claude/hooks/guard-git.sh"
 }
-for cmd in "git commit -m 'feat: x'" "git push -u origin feat/x" "git status" "go test ./..." "make hooks" "git log -n 5"; do
+for cmd in "git commit -m 'feat: x'" "git push -u origin feat/x" "git status" "go test ./..." "make hooks" "git log -n 5" \
+  "git add . && git commit -m 'feat: x'" "git -C ../other push" "gh pr create --head feat/x --title 'feat: x' --body-file pr.md"; do
   expect_ok "guard allows: $cmd" guard "$cmd"
 done
 for cmd in "git commit --no-verify -m 'feat: x'" "git commit -n -m 'feat: x'" "git push --no-verify" \
   "git add . && git commit -nm 'feat: x'" "git -c core.hooksPath=/dev/null commit -m 'feat: x'" \
-  "git config core.hooksPath ''" "git config --unset core.hooksPath"; do
+  "git config core.hooksPath ''" "git config --unset core.hooksPath" \
+  "git push origin feat/x 2>&1 | tail -3" "git push && gh pr create --head feat/x --body-file pr.md" \
+  "cd ../other && git push" "make check; git -C ../other push" \
+  "gh pr create --head feat/x --body-file pr.md || true" "gh pr create --title 'feat: x' --body-file pr.md"; do
   expect_refused "guard refuses: $cmd" guard "$cmd"
 done
 git config --unset core.hooksPath
