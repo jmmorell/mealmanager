@@ -3,6 +3,14 @@ TOOL := go tool -modfile=tools/go.mod
 GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
+# Every clone and CI run the Go version of go.mod, downloading it if needed. Its
+# go directive alone is only a minimum: a newer installed Go would be used as it
+# is, and generates different bytes for the spec embedded in api.gen.go.
+GO_VERSION := $(shell sed -n 's/^go //p' go.mod 2>/dev/null)
+ifneq ($(GO_VERSION),)
+export GOTOOLCHAIN := go$(GO_VERSION)+auto
+endif
+
 # Every make run enables the git hooks, so that a fresh clone gets them without
 # a setup step. Outside a git work tree, such as an exported tarball, it does nothing.
 $(shell git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath .githooks)

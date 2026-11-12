@@ -87,6 +87,18 @@ expect_refused "guard refuses a commit while the git hooks are disabled" guard "
 expect_refused "guard refuses a push while the git hooks are disabled" guard "git push"
 expect_ok "guard allows other commands while the git hooks are disabled" guard "git status"
 
+# The guard fails closed: when a tool it depends on fails, it refuses a command
+# it would otherwise allow, rather than letting everything through unchecked.
+guard_with_broken() {
+  mkdir -p "$tmp/broken-$1"
+  printf '#!/bin/sh\nexit 1\n' >"$tmp/broken-$1/$1"
+  chmod +x "$tmp/broken-$1/$1"
+  jq -n --arg c "$2" '{tool_input: {command: $c}}' |
+    PATH="$tmp/broken-$1:$PATH" CLAUDE_PROJECT_DIR="$tmp/repo" "$root/.claude/hooks/guard-git.sh"
+}
+expect_refused "guard refuses when it cannot read the command" guard_with_broken jq "git status"
+expect_refused "guard refuses when it cannot lowercase the command" guard_with_broken tr "git status"
+
 # Makefile: any make target enables the git hooks in a fresh clone.
 git init --quiet "$tmp/fresh"
 make --no-print-directory -C "$tmp/fresh" -f "$root/Makefile" help >/dev/null
@@ -95,6 +107,17 @@ if [[ $(git -C "$tmp/fresh" config core.hooksPath) == .githooks ]]; then
 else
   fail "make enables the git hooks in a fresh clone"
 fi
+
+# Makefile: every clone and CI run the Go version of go.mod, whatever Go is
+# installed, so that generated code and govulncheck don't depend on the machine.
+printf 'module example.com/fresh\n\ngo 1.2.3\n' >"$tmp/fresh/go.mod"
+variables=$(make --no-print-directory -C "$tmp/fresh" -f "$root/Makefile" -pn help 2>/dev/null)
+if grep -q '^GOTOOLCHAIN := go1\.2\.3+auto$' <<<"$variables"; then
+  pass "make pins the Go toolchain to the version in go.mod"
+else
+  fail "make pins the Go toolchain to the version in go.mod"
+fi
+rm "$tmp/fresh/go.mod"
 
 # Makefile: SKIP_VULNCHECK skips govulncheck locally, never in CI. CI=false
 # overrides the CI=true that GitHub Actions sets when this script runs there.
