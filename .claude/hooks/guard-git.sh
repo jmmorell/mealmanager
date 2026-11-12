@@ -13,8 +13,9 @@ hooks_path=$(git -C "$CLAUDE_PROJECT_DIR" config core.hooksPath)
 # Reading it, or mentioning it in text, is fine. Git config keys ignore case.
 changes_hooks_path() {
   local s=${1,,}
-  local one_off='(^|[[:space:]])-c[[:space:]]*core\.hookspath=|git_config_key_[0-9]+=core\.hookspath'
-  local git_config='(^|[[:space:]])git([[:space:]]+-c[[:space:]]+[^[:space:]]+)?[[:space:]]+config([[:space:]]|$)'
+  local one_off='(^|[[:space:]])-c[[:space:]]*core\.hookspath=|git_config_key_[0-9]+=core\.hookspath|git_config_parameters=|--config-env[=[:space:]]+core\.hookspath='
+  # git, any global options with or without a value, then config.
+  local git_config='(^|[[:space:]])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+config([[:space:]]|$)'
   local write='[[:space:]](--unset(-all)?|--add|--replace-all|set|unset)([[:space:]]|$)'
   local value='core\.hookspath[[:space:]]+([^[:space:]]+)'
   [[ $s == *hookspath* ]] || return 1
@@ -29,6 +30,12 @@ segments=$(sed -E 's/(&&|\|\||;|\|)/\n/g' <<<"$command" | grep -v '^[[:space:]]*
 if (($(wc -l <<<"$segments") > 1)) &&
   grep -qE '(^|[[:space:]])(git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push|gh[[:space:]]+pr[[:space:]]+create)\b' <<<"$segments"; then
   refuse "Run git push and gh pr create as a command of their own, so that their exit status shows, and check it before the next step. Use git -C <dir> to push from another directory, and --body-file for a PR body."
+fi
+# hooks_path is read before the command runs, so an earlier command of the same
+# compound one could change it, by any means, before a commit or push.
+if (($(wc -l <<<"$segments") > 1)) && grep -qi 'hookspath' <<<"$segments" &&
+  grep -qE '(^|[[:space:]])git[[:space:]].*\b(commit|push)\b' <<<"$segments"; then
+  refuse "Run a command that touches core.hooksPath on its own, not in the same command as a commit or push."
 fi
 if grep -qE '(^|[[:space:]])gh[[:space:]]+pr[[:space:]]+create\b' <<<"$segments" &&
   ! grep -qE '[[:space:]](--head|-H)([[:space:]=]|$)' <<<"$segments"; then

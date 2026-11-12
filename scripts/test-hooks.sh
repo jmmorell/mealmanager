@@ -58,6 +58,7 @@ for cmd in "git commit -m 'feat: x'" "git push -u origin feat/x" "git status" "g
   "git add . && git commit -m 'feat: x'" "git -C ../other push" "gh pr create --head feat/x --title 'feat: x' --body-file pr.md" \
   "git config core.hooksPath" "git config core.hooksPath 2>/dev/null" "git config --get core.hooksPath" \
   "git config get core.hooksPath" "git config --list | grep -i hookspath" "grep -i hooksPath .git/config" \
+  "git config core.hooksPath>/dev/null" "git config --get core.hooksPath && git status" \
   "cat > pr.md <<'EOF'
 Every make run sets core.hooksPath.
 EOF"; do
@@ -70,6 +71,12 @@ for cmd in "git commit --no-verify -m 'feat: x'" "git commit -n -m 'feat: x'" "g
   "git config set core.hooksPath x" "git config unset core.hooksPath" "git config --unset-all core.hooksPath" \
   "git config --replace-all core.hooksPath x" "git -c core.hookspath= commit -m 'feat: x'" \
   "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0= git commit -m 'feat: x'" \
+  "GIT_CONFIG_PARAMETERS=\"'core.hooksPath='\" git commit -m 'feat: x'" \
+  "git --config-env=core.hooksPath=EMPTY commit -m 'feat: x'" "git --config-env core.hooksPath=EMPTY commit -m 'feat: x'" \
+  "git --git-dir=.git config core.hooksPath /dev/null" "git --work-tree=. config core.hooksPath /dev/null" \
+  "git -C . -c user.name=x config core.hooksPath /dev/null" \
+  "sed -i '/hooksPath/d' .git/config; git commit -m 'feat: x'" \
+  "git --git-dir=.git config core.hooksPath /dev/null && git commit -m 'feat: x'" \
   "git push origin feat/x 2>&1 | tail -3" "git push && gh pr create --head feat/x --body-file pr.md" \
   "cd ../other && git push" "make check; git -C ../other push" \
   "gh pr create --head feat/x --body-file pr.md || true" "gh pr create --title 'feat: x' --body-file pr.md"; do
