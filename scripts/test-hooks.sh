@@ -80,6 +80,12 @@ else
   fail "make enables the git hooks in a fresh clone"
 fi
 
+# Makefile: SKIP_VULNCHECK skips govulncheck locally, never in CI. CI=false
+# overrides the CI=true that GitHub Actions sets when this script runs there.
+vulncheck() { make --no-print-directory -C "$tmp/fresh" -f "$root/Makefile" vulncheck "$@"; }
+expect_ok "SKIP_VULNCHECK skips govulncheck outside CI" vulncheck SKIP_VULNCHECK=1 CI=false
+expect_refused "SKIP_VULNCHECK fails in CI" vulncheck SKIP_VULNCHECK=1 CI=true
+
 if ((failures > 0)); then
   echo "$failures hook test(s) failed" >&2
   exit 1
