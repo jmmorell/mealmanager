@@ -1,6 +1,6 @@
 module github.com/jmmorell/mealmanager
 
-go 1.26.8
+go 1.26.11
 
 require (
 	github.com/getkin/kin-openapi v0.152.0
