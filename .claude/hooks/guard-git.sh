@@ -9,6 +9,21 @@ refuse() {
   exit 2
 }
 hooks_path=$(git -C "$CLAUDE_PROJECT_DIR" config core.hooksPath)
+# Whether a command sets or unsets core.hooksPath, for good or for one command.
+# Reading it, or mentioning it in text, is fine. Git config keys ignore case.
+changes_hooks_path() {
+  local s=${1,,}
+  local one_off='(^|[[:space:]])-c[[:space:]]*core\.hookspath=|git_config_key_[0-9]+=core\.hookspath'
+  local git_config='(^|[[:space:]])git([[:space:]]+-c[[:space:]]+[^[:space:]]+)?[[:space:]]+config([[:space:]]|$)'
+  local write='[[:space:]](--unset(-all)?|--add|--replace-all|set|unset)([[:space:]]|$)'
+  local value='core\.hookspath[[:space:]]+([^[:space:]]+)'
+  [[ $s == *hookspath* ]] || return 1
+  [[ $s =~ $one_off ]] && return 0
+  [[ $s =~ $git_config ]] || return 1
+  [[ $s =~ $write ]] && return 0
+  # A value after the key sets it, unless it's only a redirection.
+  [[ $s =~ $value ]] && ! [[ ${BASH_REMATCH[1]} =~ ^[0-9]*[\<\>] ]]
+}
 # Split a compound command into its commands, one per line.
 segments=$(sed -E 's/(&&|\|\||;|\|)/\n/g' <<<"$command" | grep -v '^[[:space:]]*$')
 if (($(wc -l <<<"$segments") > 1)) &&
@@ -20,7 +35,7 @@ if grep -qE '(^|[[:space:]])gh[[:space:]]+pr[[:space:]]+create\b' <<<"$segments"
   refuse "Pass --head <branch> to gh pr create, so that the PR comes from the branch you mean rather than whatever is checked out."
 fi
 while IFS= read -r segment; do
-  if [[ "$segment" == *hooksPath* ]]; then
+  if changes_hooks_path "$segment"; then
     refuse "Do not change core.hooksPath: the git hooks guard main and run make check. make hooks enables them."
   fi
   if ! grep -qE '(^|[[:space:]])git[[:space:]].*\b(commit|push)\b' <<<"$segment"; then

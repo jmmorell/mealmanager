@@ -55,12 +55,21 @@ guard() {
     CLAUDE_PROJECT_DIR="$tmp/repo" "$root/.claude/hooks/guard-git.sh"
 }
 for cmd in "git commit -m 'feat: x'" "git push -u origin feat/x" "git status" "go test ./..." "make hooks" "git log -n 5" \
-  "git add . && git commit -m 'feat: x'" "git -C ../other push" "gh pr create --head feat/x --title 'feat: x' --body-file pr.md"; do
+  "git add . && git commit -m 'feat: x'" "git -C ../other push" "gh pr create --head feat/x --title 'feat: x' --body-file pr.md" \
+  "git config core.hooksPath" "git config core.hooksPath 2>/dev/null" "git config --get core.hooksPath" \
+  "git config get core.hooksPath" "git config --list | grep -i hookspath" "grep -i hooksPath .git/config" \
+  "cat > pr.md <<'EOF'
+Every make run sets core.hooksPath.
+EOF"; do
   expect_ok "guard allows: $cmd" guard "$cmd"
 done
 for cmd in "git commit --no-verify -m 'feat: x'" "git commit -n -m 'feat: x'" "git push --no-verify" \
   "git add . && git commit -nm 'feat: x'" "git -c core.hooksPath=/dev/null commit -m 'feat: x'" \
   "git config core.hooksPath ''" "git config --unset core.hooksPath" \
+  "git config --global core.hooksPath /tmp/none" "git config core.hookspath .other" \
+  "git config set core.hooksPath x" "git config unset core.hooksPath" "git config --unset-all core.hooksPath" \
+  "git config --replace-all core.hooksPath x" "git -c core.hookspath= commit -m 'feat: x'" \
+  "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0= git commit -m 'feat: x'" \
   "git push origin feat/x 2>&1 | tail -3" "git push && gh pr create --head feat/x --body-file pr.md" \
   "cd ../other && git push" "make check; git -C ../other push" \
   "gh pr create --head feat/x --body-file pr.md || true" "gh pr create --title 'feat: x' --body-file pr.md"; do
