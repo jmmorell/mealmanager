@@ -2,6 +2,9 @@
 # Tests the git hooks in .githooks and the git guard in .claude/hooks against a
 # throwaway repository, with a stub Makefile so that no real check runs.
 set -uo pipefail
+# Git exports GIT_DIR and others to its hooks, and pre-push runs these tests:
+# without this, every git command below would act on the calling repository.
+unset $(git rev-parse --local-env-vars)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
