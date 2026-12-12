@@ -2,7 +2,7 @@
 
 We left these out for now, as a personal project with no domain yet doesn't need them. They are pending, not rejected:
 
-- **MCP server:** OpenAPI is enough for agents to consume the API for now. It would fit as another inbound adapter, reusing the use cases in `app`.
+- **MCP server:** no longer deferred; see [ADR 0013](0013-mcp-server.md).
 - **OpenTelemetry:** JSON logs with a request ID are enough to diagnose a single-user service for now.
 - **Dockerfile and `compose.yaml`:** the service runs locally with `make run`. A static binary without CGO makes these quick to add, with a volume for the SQLite file.
 - **Automated deployment:** publishing an image and deploying it, which requires choosing a provider.
