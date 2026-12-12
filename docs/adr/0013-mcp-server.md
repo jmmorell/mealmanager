@@ -2,7 +2,7 @@
 
 We will add an MCP server, so that a model can work with recipes, diets and meal plans in conversation: finding the recipes that fit a diet, adding a recipe pasted as text, and later drafting a meal plan towards a diet's goals. It replaces the "MCP server" item that [ADR 0007](0007-deferred-work.md) deferred.
 
-The server is an inbound adapter, `internal/adapters/mcp`, alongside `adapters/http`, and calls the use cases in `app` directly. It runs as its own binary, `cmd/mcp`, and uses the official Go SDK, `github.com/modelcontextprotocol/go-sdk`. A model's input goes through the same validation as a request's, and `depguard` keeps the adapter out of `domain` and the other adapters, as for HTTP.
+The server is an inbound adapter, `internal/adapters/mcp`, alongside `adapters/http`, and calls the use cases in `app` directly. It runs as its own binary, `cmd/mcp`, and uses the official Go SDK, `github.com/modelcontextprotocol/go-sdk`. A model's input goes through the same validation as a request's, and `depguard` limits the adapter to `app`, `domain` and its own packages, as for HTTP.
 
 It serves only the `stdio` transport, so the client starts it as a local process. The process reads the SQLite file directly, so whoever can start it can already read the data, and it needs no API key. Serving it over HTTP to remote clients is deferred: it would need authentication, and the single API key of [ADR 0004](0004-single-api-key.md) is not enough for OAuth-based clients.
 
@@ -15,6 +15,6 @@ Tools are shaped by task, not one per operation of the REST API. For example, on
 
 ## Consequences
 
-- The API and the MCP server can open the same database at once. WAL mode and the busy timeout, set in `adapters/sqlite`, allow that. Both apply migrations at startup, so they must be built from the same version.
-- Models send unusual input more often than people do, so the validation gaps in [the project review](../review-2026-11-12.md) (findings 2 to 5) matter more and should be fixed first.
+- The API and the MCP server can open the same database at once. WAL mode and the busy timeout, set in `adapters/sqlite`, allow that. Both apply migrations at startup, so they must be built from the same version, and `goose` takes no lock on SQLite: if both start at once with a new migration, both try to apply it. The implementation needs a lock, or one of the two must not migrate.
+- Models send unusual input more often than people do, so the validation gaps in [the project review](../review-2026-11-12.md) (findings 2, 3 and 5) matter more and should be fixed first.
 - `docs/architecture.md` will need an MCP seam, tested with the SDK's in-memory transport, and the adapter's `depguard` rule.
