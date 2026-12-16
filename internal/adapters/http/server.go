@@ -24,6 +24,10 @@ func New(deps Deps) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	rejectUnknown, err := newUnknownInputRejecter()
+	if err != nil {
+		return nil, err
+	}
 
 	mux := http.NewServeMux()
 	strict := api.NewStrictHandlerWithOptions(&server{service: deps.Service}, nil, api.StrictHTTPServerOptions{
@@ -31,8 +35,9 @@ func New(deps Deps) (http.Handler, error) {
 		ResponseErrorHandlerFunc: writeError,
 	})
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
-		BaseRouter:       mux,
-		Middlewares:      []api.MiddlewareFunc{authenticate},
+		BaseRouter: mux,
+		// The last one runs first.
+		Middlewares:      []api.MiddlewareFunc{rejectUnknown, authenticate},
 		ErrorHandlerFunc: writeInvalidRequest,
 	})
 
