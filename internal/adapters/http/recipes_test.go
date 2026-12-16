@@ -480,3 +480,30 @@ func TestDeletingAMissingIngredientIsNotFound(t *testing.T) {
 	body := assertMatchesSpec(t, http.MethodDelete, "/v1/ingredients/999", res)
 	assertProblem(t, res, body, http.StatusNotFound, "not_found")
 }
+
+func TestAQuantityTooLargeToComputeNutritionIsInvalid(t *testing.T) {
+	k := newKitchen(t)
+
+	res := k.doJSON(http.MethodPost, "/v1/recipes", `{"name": "Massa", "servings": 1, "steps": ["Fer-ho."],
+		"lines": [{"ingredient_id": `+itoa(k.egg)+`, "quantity": 1e308, "unit": "kg"}]}`)
+
+	body := assertMatchesSpec(t, http.MethodPost, "/v1/recipes", res)
+	assertProblem(t, res, body, http.StatusBadRequest, "invalid_request")
+	assertInvalidFields(t, body, "lines[0].quantity")
+}
+
+func TestARecipeWithEveryValueAtItsMaximumCanBeRead(t *testing.T) {
+	s := newTestServer(t)
+	dense := s.createIngredient(t, `{"name": "Dens", "allergens": [], "animal_sources": [],
+		"nutrition": {"energy_kcal": 910, "fat": 100, "saturates": 100, "carbohydrate": 0, "sugars": 0, "protein": 0, "salt": 0},
+		"density_g_per_ml": 10, "piece_weight_g": 100000}`)
+	id := s.createRecipe(t, `{"name": "Enorme", "servings": 1, "steps": ["Fer-ho."], "lines": [
+		{"ingredient_id": `+itoa(dense)+`, "quantity": 100000, "unit": "l"},
+		{"ingredient_id": `+itoa(dense)+`, "quantity": 100000, "unit": "piece"}]}`)
+
+	path := recipePath(id) + "?servings=100"
+	res := s.do(http.MethodGet, path, testAPIKey)
+
+	assertMatchesSpec(t, http.MethodGet, path, res)
+	assertStatus(t, res, http.StatusOK)
+}

@@ -661,15 +661,19 @@ components:
       description: |
         The EU nutrition label values per 100 g. Energy is in kcal, the rest in
         grams. Send all seven, or leave `nutrition` out if they are unknown.
+        `saturates` is part of `fat` and `sugars` of `carbohydrate`, so neither
+        can be more than the value that includes it. `fat`, `carbohydrate`,
+        `protein` and `salt` can't add up to more than 100 g, with a margin of
+        2 g for labels that round each value.
       required: [energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt]
       properties:
-        energy_kcal: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        fat: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        saturates: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        carbohydrate: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        sugars: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        protein: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        salt: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        energy_kcal: {type: number, format: double, minimum: 0, maximum: 910, x-go-type: "*float64"}
+        fat: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        saturates: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        carbohydrate: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        sugars: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        protein: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        salt: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
     IngredientInput:
       type: object
       description: |
@@ -697,12 +701,14 @@ components:
           format: double
           exclusiveMinimum: true
           minimum: 0
+          maximum: 10
           description: Converts volumes to grams. Without it, recipes assume 1 g/ml.
         piece_weight_g:
           type: number
           format: double
           exclusiveMinimum: true
           minimum: 0
+          maximum: 100000
           description: The weight of one piece. Without it, recipes cannot count lines measured in pieces.
       example:
         name: Ou
@@ -778,6 +784,7 @@ components:
           format: double
           exclusiveMinimum: true
           minimum: 0
+          maximum: 100000
         unit:
           $ref: "#/components/schemas/Unit"
         note:

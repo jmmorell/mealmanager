@@ -53,6 +53,24 @@ type NutritionFacts struct {
 	Salt         float64
 }
 
+// The upper bounds of an ingredient's values. They are far above any real food,
+// to catch mistakes and keep every computed value finite.
+const (
+	// MaxEnergyKcal is per 100 g; pure fat has about 900.
+	MaxEnergyKcal = 910
+	// MaxNutrientGrams is per 100 g.
+	MaxNutrientGrams = 100
+	// MaxDensity is in g/ml.
+	MaxDensity = 10
+	// MaxPieceWeight is in grams.
+	MaxPieceWeight = 100_000
+)
+
+// maxNutritionGrams is how much fat, carbohydrate, protein and salt may add up
+// to in 100 g. Labels round each to as little as a whole gram, so the rounded
+// values of a food with no water can exceed 100 g together.
+const maxNutritionGrams = 102
+
 // Ingredient is a food in the shared catalogue.
 type Ingredient struct {
 	ID            int64
@@ -75,19 +93,38 @@ func NewIngredient(in Ingredient) (Ingredient, error) {
 	in.Name = v.name("name", in.Name)
 	in.Allergens = set(v, "allergens", in.Allergens, allergens)
 	in.AnimalSources = set(v, "animal_sources", in.AnimalSources, animalSources)
-	if n := in.Nutrition; n != nil {
-		v.notNegative("nutrition.energy_kcal", n.EnergyKcal)
-		v.notNegative("nutrition.fat", n.Fat)
-		v.notNegative("nutrition.saturates", n.Saturates)
-		v.notNegative("nutrition.carbohydrate", n.Carbohydrate)
-		v.notNegative("nutrition.sugars", n.Sugars)
-		v.notNegative("nutrition.protein", n.Protein)
-		v.notNegative("nutrition.salt", n.Salt)
+	if in.Nutrition != nil {
+		v.nutrition("nutrition", *in.Nutrition)
 	}
-	v.positive("density_g_per_ml", in.Density)
-	v.positive("piece_weight_g", in.PieceWeight)
+	v.positive("density_g_per_ml", in.Density, MaxDensity)
+	v.positive("piece_weight_g", in.PieceWeight, MaxPieceWeight)
 	if err := v.err(); err != nil {
 		return Ingredient{}, err
 	}
 	return in, nil
+}
+
+// nutrition checks that a food with these nutrition facts can exist.
+func (v *validator) nutrition(field string, n NutritionFacts) {
+	before := len(v.fields)
+	v.between(field+".energy_kcal", n.EnergyKcal, 0, MaxEnergyKcal)
+	v.between(field+".fat", n.Fat, 0, MaxNutrientGrams)
+	v.between(field+".saturates", n.Saturates, 0, MaxNutrientGrams)
+	v.between(field+".carbohydrate", n.Carbohydrate, 0, MaxNutrientGrams)
+	v.between(field+".sugars", n.Sugars, 0, MaxNutrientGrams)
+	v.between(field+".protein", n.Protein, 0, MaxNutrientGrams)
+	v.between(field+".salt", n.Salt, 0, MaxNutrientGrams)
+	if len(v.fields) > before {
+		// Comparing values that are wrong by themselves would only add noise.
+		return
+	}
+	if n.Saturates > n.Fat {
+		v.add(field+".saturates", "must not be more than fat, which includes them")
+	}
+	if n.Sugars > n.Carbohydrate {
+		v.add(field+".sugars", "must not be more than carbohydrate, which includes them")
+	}
+	if n.Fat+n.Carbohydrate+n.Protein+n.Salt > maxNutritionGrams {
+		v.add(field, "fat, carbohydrate, protein and salt must not add up to more than 100 g, give or take rounding")
+	}
 }

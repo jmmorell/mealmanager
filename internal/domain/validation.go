@@ -63,9 +63,16 @@ func (v *validator) notNegative(field string, value float64) {
 	}
 }
 
-func (v *validator) positive(field string, value *float64) {
-	if value != nil && *value <= 0 {
-		v.add(field, "must be greater than 0")
+func (v *validator) between(field string, value, minimum, maximum float64) {
+	if value < minimum || value > maximum {
+		v.add(field, fmt.Sprintf("must be between %v and %v", minimum, maximum))
+	}
+}
+
+// positive checks an optional value that must be above 0 and at most maximum.
+func (v *validator) positive(field string, value *float64, maximum int) {
+	if value != nil && (*value <= 0 || *value > float64(maximum)) {
+		v.add(field, fmt.Sprintf("must be greater than 0 and at most %d", maximum))
 	}
 }
 
