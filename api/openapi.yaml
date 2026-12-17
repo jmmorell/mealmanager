@@ -13,7 +13,9 @@ info:
     - `not_found` (404): no operation matches the path.
     - `method_not_allowed` (405): the path exists; the `Allow` header lists its methods.
 
-    Operations with inputs also document `invalid_request` (400).
+    Operations with inputs also document `invalid_request` (400). They answer it
+    to a query parameter or a body field that this document doesn't declare too,
+    so that a misspelt name is never ignored.
 
     Every response carries an `X-Request-ID` header. Quote it when reporting a failure.
 servers:
@@ -658,20 +660,26 @@ components:
         salt: 0.36
     NutritionFactsInput:
       type: object
+      additionalProperties: false
       description: |
         The EU nutrition label values per 100 g. Energy is in kcal, the rest in
         grams. Send all seven, or leave `nutrition` out if they are unknown.
+        `saturates` is part of `fat` and `sugars` of `carbohydrate`, so neither
+        can be more than the value that includes it. `fat`, `carbohydrate`,
+        `protein` and `salt` can't add up to more than 100 g, with a margin of
+        2 g for labels that round each value.
       required: [energy_kcal, fat, saturates, carbohydrate, sugars, protein, salt]
       properties:
-        energy_kcal: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        fat: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        saturates: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        carbohydrate: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        sugars: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        protein: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
-        salt: {type: number, format: double, minimum: 0, x-go-type: "*float64"}
+        energy_kcal: {type: number, format: double, minimum: 0, maximum: 910, x-go-type: "*float64"}
+        fat: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        saturates: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        carbohydrate: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        sugars: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        protein: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
+        salt: {type: number, format: double, minimum: 0, maximum: 100, x-go-type: "*float64"}
     IngredientInput:
       type: object
+      additionalProperties: false
       description: |
         An ingredient as a client sends it. `allergens` and `animal_sources` are
         sets: send `[]` for none, which for `animal_sources` means plant-based.
@@ -697,12 +705,14 @@ components:
           format: double
           exclusiveMinimum: true
           minimum: 0
+          maximum: 10
           description: Converts volumes to grams. Without it, recipes assume 1 g/ml.
         piece_weight_g:
           type: number
           format: double
           exclusiveMinimum: true
           minimum: 0
+          maximum: 100000
           description: The weight of one piece. Without it, recipes cannot count lines measured in pieces.
       example:
         name: Ou
@@ -765,6 +775,7 @@ components:
       enum: [g, kg, ml, l, tablespoon, teaspoon, cup, piece]
     IngredientLineInput:
       type: object
+      additionalProperties: false
       description: |
         How much of one ingredient a recipe needs. Leave out both `quantity` and
         `unit` for an amount to taste.
@@ -778,6 +789,7 @@ components:
           format: double
           exclusiveMinimum: true
           minimum: 0
+          maximum: 100000
         unit:
           $ref: "#/components/schemas/Unit"
         note:
@@ -785,6 +797,7 @@ components:
           description: How to prepare it, such as "finely chopped".
     RecipeInput:
       type: object
+      additionalProperties: false
       description: A recipe as a client sends it. The same ingredient may appear on several lines.
       required: [name, servings, lines, steps]
       properties:
@@ -1004,6 +1017,7 @@ components:
           minimum: 0
     DietInput:
       type: object
+      additionalProperties: false
       description: |
         A diet as a client sends it. The exclusions are sets: send `[]` for none.
         A diet needs at least one exclusion or goal, and at most one goal per nutrient.

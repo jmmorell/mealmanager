@@ -29,6 +29,10 @@ const (
 	MaxServings = 100
 )
 
+// MaxQuantity is the upper bound of a line's quantity, in any unit. It is far
+// above any real recipe, to catch mistakes and keep the nutrition finite.
+const MaxQuantity = 100_000
+
 // IngredientLine is how much of one ingredient a recipe needs.
 type IngredientLine struct {
 	IngredientID int64
@@ -139,9 +143,7 @@ func (v *validator) line(field string, line IngredientLine) IngredientLine {
 	case line.Unit != "" && !contains(units, line.Unit):
 		v.add(field+".unit", fmt.Sprintf("%s is not a known unit", line.Unit))
 	}
-	if line.Quantity != nil && *line.Quantity <= 0 {
-		v.add(field+".quantity", "must be greater than 0")
-	}
+	v.positive(field+".quantity", line.Quantity, MaxQuantity)
 	return line
 }
 
