@@ -31,9 +31,26 @@ type DB struct {
 }
 
 // Open opens the database at path, creating it if needed, and migrates it.
+// Several processes can open the same database at once: they migrate in turn.
 func Open(ctx context.Context, path string) (*DB, error) {
-	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + pragmas
-	conn, err := sql.Open("sqlite", dsn)
+	unlock, err := lockMigrations(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	db, err := openLocked(ctx, path)
+	if err := errors.Join(err, unlock()); err != nil {
+		if db != nil {
+			err = errors.Join(err, db.Close())
+		}
+		return nil, err
+	}
+	return db, nil
+}
+
+// openLocked opens and migrates the database while holding the migration lock,
+// which also covers the switch of a new database to WAL.
+func openLocked(ctx context.Context, path string) (*DB, error) {
+	conn, err := sql.Open("sqlite", dsn(path, pragmas))
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
@@ -43,6 +60,11 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		return nil, errors.Join(err, conn.Close())
 	}
 	return db, nil
+}
+
+// dsn names the database at path for the driver, with the given parameters.
+func dsn(path, parameters string) string {
+	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + parameters
 }
 
 func migrate(ctx context.Context, conn *sql.DB) (*DB, error) {

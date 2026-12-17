@@ -2,7 +2,9 @@ package sqlite_test
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/jmmorell/mealmanager/internal/adapters/sqlite"
@@ -56,6 +58,32 @@ func TestOpenKeepsTheSchemaWhenReopeningADatabase(t *testing.T) {
 	}
 	if got != want {
 		t.Errorf("SchemaVersion after reopening = %d, want %d", got, want)
+	}
+}
+
+// An MCP client starts a server for each session, so several processes can find
+// the same database without its schema at once.
+func TestSimultaneousOpensOfANewDatabaseAllSucceed(t *testing.T) {
+	const rounds, opens = 3, 8
+	for round := range rounds {
+		path := filepath.Join(t.TempDir(), fmt.Sprintf("round-%d.db", round))
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range opens {
+			wg.Go(func() {
+				<-start
+				db, err := sqlite.Open(context.Background(), path)
+				if err != nil {
+					t.Errorf("round %d: %v", round, err)
+					return
+				}
+				if err := db.Close(); err != nil {
+					t.Errorf("round %d: close: %v", round, err)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
 	}
 }
 
