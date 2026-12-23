@@ -16,6 +16,6 @@ Tools are shaped by task, not one per operation of the REST API. For example, on
 ## Consequences
 
 - The API and the MCP server can open the same database at once. WAL mode and the busy timeout, set in `adapters/sqlite`, allow that. Both apply migrations at startup, so they must be built from the same version, and `goose` takes no lock on SQLite. Four processes started at once on a new database showed it: one started, and the others failed with `SQLITE_BUSY` or a table that already exists. An MCP client may start a server for each session, so simultaneous starts will be common. `sqlite.Open` therefore migrates under a lock, an exclusive transaction on an empty database next to the real one (`.migration-lock`).
-- Models send unusual input more often than people do, so the validation gaps in [the project review](../review-2026-11-12.md) (findings 2, 3 and 5) matter more. They were fixed first, in #33.
+- Models send unusual input more often than people do, so the validation gaps in [the project review](../review-2026-11-12.md) (findings 2, 3 and 5) matter more. They were fixed first.
 - Resolving ingredients by name relies on `domain.NameKey`, which keeps characters that look the same apart: `Sal`, `Sal` with a zero-width space and the full-width `Ｓａｌ` are three ingredients. A model would create a duplicate rather than find the existing one, so `NameKey` should first normalise with NFKC and drop format characters.
 - `docs/architecture.md` will need an MCP seam, tested with the SDK's in-memory transport, and the adapter's `depguard` rule.
