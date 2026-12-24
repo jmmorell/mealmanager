@@ -65,3 +65,7 @@ sqlite3 mealmanager.db ".backup backup.db"
 - [`docs/architecture.md`](docs/architecture.md): structure and test seams
 - [`GLOSSARY.md`](GLOSSARY.md): the domain language
 - [`docs/adr/`](docs/adr): why things are the way they are
+
+## License
+
+[MIT](LICENSE)
